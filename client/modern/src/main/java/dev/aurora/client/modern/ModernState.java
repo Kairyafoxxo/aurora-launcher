@@ -71,7 +71,7 @@ final class ModernState implements GameState {
 	@Override
 	public String worldKey() {
 		Minecraft mc = mc();
-		if (mc.isSingleplayer() && mc.getSingleplayerServer() != null) {
+		if (mc.getSingleplayerServer() != null) {
 			var data = mc.getSingleplayerServer().getWorldPath(LevelResource.DATA);
 			var world = data.getParent() != null ? data.getParent() : data;
 			return "sp:" + world.getFileName();

@@ -20,7 +20,7 @@ public abstract class PlayerInfoMixin {
 	@Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
 	private void aurora$cape(CallbackInfoReturnable<PlayerSkin> cir) {
 		PlayerSkin original = cir.getReturnValue();
-		if (original == null || profile == null || !ModernCapes.isLocal(profile.getId())) return;
+		if (original == null || profile == null || !ModernCapes.isLocal(profile.id())) return;
 		ClientAsset.Texture cape = ModernCapes.current();
 		if (cape == null) return;
 		cir.setReturnValue(new PlayerSkin(original.body(), cape, original.elytra(), original.model(), original.secure()));
