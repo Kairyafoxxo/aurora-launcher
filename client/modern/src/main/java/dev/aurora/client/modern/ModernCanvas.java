@@ -5,6 +5,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
 /** Shared UI drawing on Minecraft 26.4's GUI renderer. */
 final class ModernCanvas implements Canvas {
@@ -40,6 +41,11 @@ final class ModernCanvas implements Canvas {
 	@Override
 	public void sprite(String name, int x, int y, int width, int height) {
 		g.blitSprite(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("aurora", name), x, y, width, height);
+	}
+
+	@Override
+	public void item(Object stack, int x, int y) {
+		if (stack instanceof ItemStack s) g.fakeItem(s, x, y);
 	}
 
 	@Override

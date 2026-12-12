@@ -43,6 +43,12 @@ final class AuroraHudEditorScreen extends AuroraScreen {
 	}
 
 	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		ui.scroll(mouseX, mouseY, verticalAmount);
+		return true;
+	}
+
+	@Override
 	public boolean isPauseScreen() {
 		return false;
 	}

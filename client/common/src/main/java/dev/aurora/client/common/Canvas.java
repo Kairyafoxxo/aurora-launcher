@@ -18,6 +18,10 @@ public interface Canvas {
 	/** Draws a bundled image (see {@link Sprites}) stretched to the rectangle. */
 	void sprite(String name, int x, int y, int width, int height);
 
+	/** Draws an item icon (16x16). {@code stack} is the version's own item stack object. */
+	default void item(Object stack, int x, int y) {
+	}
+
 	/** Scales everything drawn until {@link #popScale()}, around (0, 0). */
 	void pushScale(float scale);
 

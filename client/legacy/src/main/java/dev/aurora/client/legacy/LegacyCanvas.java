@@ -4,6 +4,8 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import dev.aurora.client.common.Canvas;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawableHelper;
+import net.minecraft.client.render.DiffuseLighting;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 
 /** Shared UI drawing on Minecraft 1.8.9 (Legacy Fabric, legacy Yarn names). */
@@ -41,6 +43,15 @@ final class LegacyCanvas implements Canvas {
 		GlStateManager.color(1f, 1f, 1f, 1f);
 		client.getTextureManager().bindTexture(new Identifier("aurora", "textures/gui/" + name + ".png"));
 		DrawableHelper.drawTexture(x, y, 0f, 0f, width, height, (float) width, (float) height);
+	}
+
+	@Override
+	public void item(Object stack, int x, int y) {
+		if (!(stack instanceof ItemStack)) return;
+		DiffuseLighting.enableNormally();
+		client.getItemRenderer().renderInGuiWithOverrides((ItemStack) stack, x, y);
+		DiffuseLighting.disable();
+		GlStateManager.enableBlend();
 	}
 
 	@Override

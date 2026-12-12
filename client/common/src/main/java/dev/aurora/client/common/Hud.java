@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /** Draws the HUD widgets. Shared by every Minecraft version. */
 public final class Hud {
-	public static final List<String> ORDER = Arrays.asList("fps", "coords", "sprint", "cps", "keystrokes", "armor", "effects");
+	public static final List<String> ORDER = Arrays.asList("fps", "coords", "sprint", "cps", "keystrokes", "armor", "effects", "compass", "minimap");
 
 	public static String title(String id) {
 		if ("fps".equals(id)) return "FPS";
@@ -17,6 +17,8 @@ public final class Hud {
 		if ("keystrokes".equals(id)) return "Keystrokes";
 		if ("armor".equals(id)) return "Armor";
 		if ("effects".equals(id)) return "Potion effects";
+		if ("compass".equals(id)) return "Compass and waypoints";
+		if ("minimap".equals(id)) return "Minimap";
 		return id;
 	}
 
@@ -63,11 +65,19 @@ public final class Hud {
 			Canvas measure = new MeasureCanvas(f.c);
 			int[] size = draw(id, f, measure, 0, 0);
 			if (size == null) continue; // nothing to show right now
-			int x = clamp(Math.round(w.x * f.screenW), 0, Math.max(0, f.screenW - size[0]));
-			int y = clamp(Math.round(w.y * f.screenH), 0, Math.max(0, f.screenH - size[1]));
-			draw(id, f, f.c, x, y);
-			if (f.editing && !w.enabled) f.c.fill(x, y, x + size[0], y + size[1], 0x99000000);
-			out.add(new Bounds(id, x, y, size[0], size[1], w.enabled));
+			float sc = Math.max(0.5f, Math.min(2f, w.scale));
+			int sw = Math.round(size[0] * sc), sh = Math.round(size[1] * sc);
+			int x = clamp(Math.round(w.x * f.screenW), 0, Math.max(0, f.screenW - sw));
+			int y = clamp(Math.round(w.y * f.screenH), 0, Math.max(0, f.screenH - sh));
+			if (sc == 1f) {
+				draw(id, f, f.c, x, y);
+			} else {
+				f.c.pushScale(sc);
+				draw(id, f, f.c, Math.round(x / sc), Math.round(y / sc));
+				f.c.popScale();
+			}
+			if (f.editing && !w.enabled) f.c.fill(x, y, x + sw, y + sh, 0x99000000);
+			out.add(new Bounds(id, x, y, sw, sh, w.enabled));
 		}
 		return out;
 	}
@@ -86,6 +96,8 @@ public final class Hud {
 		if ("keystrokes".equals(id)) return keystrokes(f, c, x, y);
 		if ("armor".equals(id)) return armor(f, c, x, y);
 		if ("effects".equals(id)) return effects(f, c, x, y);
+		if ("compass".equals(id)) return compass(f, c, x, y);
+		if ("minimap".equals(id)) return minimap(f, c, x, y);
 		return null;
 	}
 
@@ -178,21 +190,78 @@ public final class Hud {
 			list = Arrays.asList(new GameState.ArmorPiece("Diamond Helmet", 40, 363), new GameState.ArmorPiece("Diamond Chestplate", 300, 528),
 					new GameState.ArmorPiece("Diamond Leggings", 100, 495), new GameState.ArmorPiece("Diamond Boots", 380, 429));
 		}
-		int lh = c.fontHeight() + 2;
+		boolean icons = false;
+		for (GameState.ArmorPiece p : list) icons |= p.stack != null;
+		int lh = icons ? 18 : c.fontHeight() + 2;
+		int iconW = icons ? 18 : 0;
 		int left = f.cfg.hudAccentBar ? PAD + 2 : PAD;
 		int w = 0;
-		for (GameState.ArmorPiece p : list) w = Math.max(w, c.textWidth(shortName(p.name)) + 6 + c.textWidth(durabilityText(p)));
+		for (GameState.ArmorPiece p : list) w = Math.max(w, iconW + c.textWidth(shortName(p.name)) + 6 + c.textWidth(durabilityText(p)));
 		int bw = w + left + PAD, bh = list.size() * lh + PAD * 2 - 2;
 		panel(f, c, x, y, bw, bh);
 		int ty = y + PAD;
 		for (GameState.ArmorPiece p : list) {
-			c.text(shortName(p.name), x + left, ty, Colors.TEXT, f.cfg.hudTextShadow);
+			int textY = icons ? ty + 4 : ty;
+			if (p.stack != null) c.item(p.stack, x + left, ty);
+			c.text(shortName(p.name), x + left + iconW, textY, Colors.TEXT, f.cfg.hudTextShadow);
 			String d = durabilityText(p);
 			int color = p.damageable() ? Colors.durability(p.remaining() / (float) p.maxDamage) : Colors.MUTED;
-			c.text(d, x + bw - PAD - c.textWidth(d), ty, color, f.cfg.hudTextShadow);
+			c.text(d, x + bw - PAD - c.textWidth(d), textY, color, f.cfg.hudTextShadow);
 			ty += lh;
 		}
 		return new int[] {bw, bh};
+	}
+
+	private static final int COMPASS_W = 180;
+
+	/** A heading strip with cardinal directions and waypoint markers. */
+	private static int[] compass(Frame f, Canvas c, int x, int y) {
+		int w = COMPASS_W, h = 16;
+		float yaw = f.s.inWorld() ? f.s.yaw() : 180;
+		panel(f, c, x, y, w, h);
+		int cx = x + w / 2;
+		float pxPerDeg = w / 180f;
+		String[] names = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+		for (int i = 0; i < 8; i++) {
+			float rel = Waypoints.wrap(i * 45f - yaw);
+			if (Math.abs(rel) > 88) continue;
+			int px = cx + Math.round(rel * pxPerDeg);
+			boolean major = i % 2 == 0;
+			c.textCentered(names[i], px, y + 4, major ? Colors.WHITE : Colors.MUTED, f.cfg.hudTextShadow);
+		}
+		// Waypoints: a colored tick, with the closest-to-center one labelled.
+		AuroraConfig.Waypoint best = null;
+		float bestRel = 999;
+		List<AuroraConfig.Waypoint> wps = Waypoints.here(f.cfg, f.s);
+		for (AuroraConfig.Waypoint wp : wps) {
+			float rel = Waypoints.wrap(Waypoints.bearing(f.s, wp) - yaw);
+			float clamped = Math.max(-88f, Math.min(88f, rel));
+			int px = cx + Math.round(clamped * pxPerDeg);
+			c.fill(px - 1, y + h - 4, px + 2, y + h, wp.color);
+			if (Math.abs(rel) < Math.abs(bestRel)) {
+				bestRel = rel;
+				best = wp;
+			}
+		}
+		c.fill(cx, y, cx + 1, y + 3, f.accent);
+		if (best != null && Math.abs(bestRel) < 30) {
+			String label = best.name + "  " + Math.round(Waypoints.distance(f.s, best)) + "m";
+			int lw = c.textWidth(label) + 8;
+			c.fill(cx - lw / 2, y + h + 2, cx + lw / 2, y + h + 4 + c.fontHeight(), 0xA011171C);
+			c.textCentered(label, cx, y + h + 3, best.color, f.cfg.hudTextShadow);
+			return new int[] {w, h + 4 + c.fontHeight()};
+		}
+		return new int[] {w, h};
+	}
+
+	private static int[] minimap(Frame f, Canvas c, int x, int y) {
+		if (!f.s.inWorld() && !f.editing) return null;
+		int zoom = Math.max(1, Math.min(4, f.cfg.minimapZoom));
+		if (!(c instanceof MeasureCanvas)) {
+			AuroraCore core = AuroraCore.get();
+			if (core != null) core.minimap.draw(c, x + 2, y + 2, f.s, f.cfg, f.accent, zoom);
+		}
+		return new int[] {Minimap.SIZE + 4, Minimap.SIZE + 4};
 	}
 
 	private static String shortName(String name) {

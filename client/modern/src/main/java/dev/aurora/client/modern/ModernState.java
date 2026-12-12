@@ -2,7 +2,12 @@ package dev.aurora.client.modern;
 
 import dev.aurora.client.common.GameState;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -38,7 +43,7 @@ final class ModernState implements GameState {
 			ItemStack s = player().getItemBySlot(slot);
 			if (s.isEmpty()) continue;
 			boolean dmg = s.isDamageableItem();
-			out.add(new ArmorPiece(s.getHoverName().getString(), dmg ? s.getDamageValue() : 0, dmg ? s.getMaxDamage() : 0));
+			out.add(new ArmorPiece(s.getHoverName().getString(), dmg ? s.getDamageValue() : 0, dmg ? s.getMaxDamage() : 0, s));
 		}
 		return out;
 	}
@@ -62,4 +67,40 @@ final class ModernState implements GameState {
 	@Override public boolean useDown() { return mc().options.keyUse.isDown(); }
 	@Override public boolean sprinting() { return player().isSprinting(); }
 	@Override public String minecraftVersion() { return version; }
+
+	@Override
+	public String worldKey() {
+		Minecraft mc = mc();
+		if (mc.isSingleplayer() && mc.getSingleplayerServer() != null) {
+			var data = mc.getSingleplayerServer().getWorldPath(LevelResource.DATA);
+			var world = data.getParent() != null ? data.getParent() : data;
+			return "sp:" + world.getFileName();
+		}
+		ServerData server = mc.getCurrentServer();
+		return server != null ? "mp:" + server.ip : "unknown";
+	}
+
+	@Override
+	public String dimension() {
+		return mc().level.dimension().identifier().toString();
+	}
+
+	@Override
+	public boolean firstPerson() {
+		return mc().options.getCameraType() == CameraType.FIRST_PERSON;
+	}
+
+	@Override
+	public int topY(int x, int z) {
+		var level = mc().level;
+		if (level == null || !level.hasChunk(x >> 4, z >> 4)) return Integer.MIN_VALUE;
+		return level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+	}
+
+	@Override
+	public int mapColor(int x, int y, int z) {
+		var level = mc().level;
+		if (level == null) return 0;
+		return level.getBlockState(new BlockPos(x, y, z)).getBlock().defaultMapColor().col;
+	}
 }

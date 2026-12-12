@@ -21,6 +21,8 @@ public final class AuroraConfig {
 		/** Top-left corner as a fraction of the screen size, so layouts survive resizing. */
 		public float x;
 		public float y;
+		/** Size multiplier, 0.5–2.0 (scroll over a widget in the layout editor). */
+		public float scale = 1f;
 
 		public Widget() {
 		}
@@ -33,6 +35,53 @@ public final class AuroraConfig {
 	}
 
 	public Map<String, Widget> widgets = new LinkedHashMap<String, Widget>();
+
+	public static final class Crosshair {
+		public boolean enabled = false;
+		/** "cross", "dot", "plus_dot", "square", "arrow" */
+		public String style = "cross";
+		public int size = 5;
+		public int gap = 2;
+		public int thickness = 1;
+		public boolean outline = true;
+		/** "accent" or "#rrggbb" */
+		public String color = "#ffffff";
+	}
+
+	public static final class Chat {
+		public boolean timestamps = false;
+		public boolean twentyFourHour = true;
+		public boolean stackRepeats = true;
+	}
+
+	public static final class Waypoint {
+		public String name;
+		public int x, y, z;
+		public String dimension;
+		public int color;
+		public boolean visible = true;
+
+		public Waypoint() {
+		}
+
+		public Waypoint(String name, int x, int y, int z, String dimension, int color) {
+			this.name = name;
+			this.x = x;
+			this.y = y;
+			this.z = z;
+			this.dimension = dimension;
+			this.color = color;
+		}
+	}
+
+	public Crosshair crosshair = new Crosshair();
+	public Chat chat = new Chat();
+	/** Waypoints per world (server address or singleplayer world folder). */
+	public Map<String, java.util.List<Waypoint>> waypoints = new LinkedHashMap<String, java.util.List<Waypoint>>();
+	/** Blocks per minimap pixel: 1 or 2. */
+	public int minimapZoom = 1;
+	/** "none", "aurora", "prism", "ember", "frost", "verdant" or "custom". */
+	public String cape = "none";
 
 	public boolean hudBackground = true;
 	public boolean hudTextShadow = true;
@@ -67,6 +116,8 @@ public final class AuroraConfig {
 		put("keystrokes", false, 0.01f, 0.62f);
 		put("armor", true, 0.99f, 0.99f);
 		put("effects", true, 0.99f, 0.012f);
+		put("compass", false, 0.31f, 0.012f);
+		put("minimap", false, 0.99f, 0.30f);
 	}
 
 	private void put(String id, boolean enabled, float x, float y) {
@@ -96,6 +147,11 @@ public final class AuroraConfig {
 				AuroraConfig c = GSON.fromJson(r, AuroraConfig.class);
 				if (c != null) {
 					if (c.widgets == null) c.widgets = new LinkedHashMap<String, Widget>();
+					if (c.crosshair == null) c.crosshair = new Crosshair();
+					if (c.chat == null) c.chat = new Chat();
+					if (c.waypoints == null) c.waypoints = new LinkedHashMap<String, java.util.List<Waypoint>>();
+					if (c.cape == null) c.cape = "none";
+					for (Widget w : c.widgets.values()) if (w.scale < 0.5f || w.scale > 2f) w.scale = 1f;
 					c.ensureWidgets();
 					c.zoomFactor = Math.max(1.5f, Math.min(10f, c.zoomFactor));
 					return c;

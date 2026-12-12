@@ -44,6 +44,23 @@ final class LegacyScreens {
 		}
 
 		@Override
+		protected void keyPressed(char character, int code) {
+			if (ui.editing()) {
+				if (code == 14) ui.backspace(); // Backspace
+				else if (code == 28 || code == 156) ui.stopEditing(true); // Enter
+				else if (code == 1) ui.stopEditing(false); // Escape
+				else ui.typed(String.valueOf(character));
+				return;
+			}
+			super.keyPressed(character, code);
+		}
+
+		@Override
+		public void removed() {
+			ui.stopEditing(true);
+		}
+
+		@Override
 		public void render(int mouseX, int mouseY, float delta) {
 			if (this.client.world == null) canvas().sprite(Sprites.TITLE_BACKGROUND, 0, 0, this.width, this.height);
 			else this.renderBackground();
@@ -78,6 +95,8 @@ final class LegacyScreens {
 
 		@Override
 		public void render(int mouseX, int mouseY, float delta) {
+			lastMouseX = mouseX;
+			lastMouseY = mouseY;
 			ui.render(canvas(), state, this.width, this.height, mouseX, mouseY);
 		}
 
@@ -94,6 +113,19 @@ final class LegacyScreens {
 		@Override
 		protected void mouseReleased(int mouseX, int mouseY, int button) {
 			ui.mouseUp();
+		}
+
+		private int lastMouseX, lastMouseY;
+
+		@Override
+		public void handleMouse() {
+			try {
+				super.handleMouse();
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+			int wheel = Mouse.getEventDWheel();
+			if (wheel != 0) ui.scroll(lastMouseX, lastMouseY, wheel > 0 ? 1 : -1);
 		}
 
 		@Override

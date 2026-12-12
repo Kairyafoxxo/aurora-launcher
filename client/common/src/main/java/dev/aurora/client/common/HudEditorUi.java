@@ -36,14 +36,15 @@ public final class HudEditorUi {
 			boolean hot = b.id.equals(dragging) || (dragging == null && b.contains(mouseX, mouseY));
 			c.outline(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1, hot ? core.accent() : 0x55FFFFFF);
 			if (hot) {
-				String label = Hud.title(b.id) + (b.enabled ? "" : " (hidden)");
+				float sc = core.config.widget(b.id).scale;
+				String label = Hud.title(b.id) + (Math.abs(sc - 1f) > 0.01f ? " " + Math.round(sc * 100) + "%" : "") + (b.enabled ? "" : " (hidden)");
 				int ly = b.y > 12 ? b.y - 11 : b.y + b.h + 2;
 				c.fill(b.x - 1, ly - 1, b.x + c.textWidth(label) + 5, ly + c.fontHeight() + 1, 0xE6151C22);
 				c.text(label, b.x + 2, ly, Colors.WHITE, false);
 			}
 		}
 
-		String help = "Drag to move. Right-click to show or hide.";
+		String help = "Drag to move. Scroll to resize. Right-click to show or hide.";
 		int bw = c.textWidth(help) + 16 + 140;
 		int bx = (sw - bw) / 2, by = sh - 34;
 		ui.panel(bx, by, bw, 26);
@@ -101,6 +102,19 @@ public final class HudEditorUi {
 		AuroraConfig.Widget wdg = AuroraCore.get().config.widget(dragging);
 		wdg.x = x / (float) sw;
 		wdg.y = y / (float) sh;
+	}
+
+	/** Scrolling over a widget makes it bigger or smaller. */
+	public void scroll(double mx, double my, double amount) {
+		for (int i = bounds.size() - 1; i >= 0; i--) {
+			Hud.Bounds b = bounds.get(i);
+			if (!b.contains(mx, my)) continue;
+			AuroraConfig.Widget w = AuroraCore.get().config.widget(b.id);
+			float next = Math.round((w.scale + (amount > 0 ? 0.1f : -0.1f)) * 10f) / 10f;
+			w.scale = Math.max(0.5f, Math.min(2f, next));
+			AuroraCore.get().save();
+			return;
+		}
 	}
 
 	public void mouseUp() {

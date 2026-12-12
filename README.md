@@ -47,14 +47,20 @@ Aurora Client is a Fabric mod that ships inside the launcher. Turn it on per ins
 
 **In game**
 
-- **Right Shift** opens Aurora settings: turn HUD widgets on and off, features, and the accent color.
+- **Right Shift** opens Aurora settings, with tabs for HUD, Features, Chat, Crosshair, Waypoints, Cape and Theme.
 - **C** zooms (hold). Zoom level and smooth zoom are in settings.
 - **V** toggles sprint, once Toggle sprint is turned on in settings.
-- All three keys can be changed in Minecraft's Controls settings, under "Aurora Client".
+- **B** drops a waypoint where you're standing.
+- All four keys can be changed in Minecraft's Controls settings, under "Aurora Client".
 
 **Features**
 
-- HUD widgets: FPS, coordinates and facing, sprint status, clicks per second, keystrokes (WASD, mouse buttons with CPS, space bar), armor durability, potion effects. Drag them anywhere with **Edit HUD layout**; right-click a widget there to show or hide it. Positions are saved as fractions of the screen, so they survive resizing.
+- HUD widgets: FPS, coordinates and facing, sprint status, clicks per second, keystrokes (WASD, mouse buttons with CPS, space bar), armor durability with item icons, potion effects, a compass bar and a minimap. Drag them anywhere with **Edit HUD layout**, scroll over a widget to resize it, and right-click a widget to show or hide it. Positions are saved as fractions of the screen, so they survive resizing.
+- Minimap: a top-down map of the blocks around you with your waypoints on it. Zoom is in settings.
+- Waypoints: press **B** to drop one; rename, recolor, hide or delete them on the Waypoints tab. They're saved per world or server and per dimension, and show on the compass and minimap.
+- Custom crosshair: cross, dot, cross with dot, T or square, with size, gap, thickness, color and outline. Replaces the vanilla crosshair in first person.
+- Chat: timestamps (12 or 24 hour) and repeat handling. On 1.8.9, a message repeated within a minute collapses into one line with a count, like "(x3)". On 26.4, repeats are hidden instead.
+- Capes: five Aurora capes (Aurora, Prism, Ember, Frost, Verdant) or your own image, set in the launcher under Settings → Aurora Client. Capes are drawn only in your game: other players don't see them.
 - Aurora title screen and pause menu, styled like the launcher. **Classic menu** on the title screen switches back to vanilla until the game restarts, and **Aurora menus** in settings turns them off for good.
 - Fullbright, smooth zoom, toggle sprint.
 - Copy screenshots: new screenshots (F2) go straight to your clipboard (Windows and Linux).

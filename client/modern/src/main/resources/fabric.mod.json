@@ -3,18 +3,25 @@
 	"id": "aurora-client",
 	"version": "${version}",
 	"name": "Aurora Client",
-	"description": "The in-game side of Aurora Launcher: HUD widgets, Aurora menus, zoom, fullbright and toggle sprint. Press Right Shift in game.",
-	"authors": ["Aurora Launcher"],
+	"description": "The in-game side of Aurora Launcher: HUD widgets, minimap, waypoints, custom crosshair, chat timestamps, capes, Aurora menus, zoom, fullbright and toggle sprint. Press Right Shift in game.",
+	"authors": [
+		"Aurora Launcher"
+	],
 	"license": "MIT",
 	"icon": "assets/aurora/icon.png",
 	"environment": "client",
 	"entrypoints": {
-		"client": ["dev.aurora.client.modern.AuroraClientMod"]
+		"client": [
+			"dev.aurora.client.modern.AuroraClientMod"
+		]
 	},
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": ">=26.4 <26.5",
 		"java": ">=25",
 		"fabric-api": "*"
-	}
+	},
+	"mixins": [
+		"aurora.mixins.json"
+	]
 }

@@ -38,15 +38,37 @@ public interface GameState {
 
 	String minecraftVersion();
 
+	/** Identifies the world for waypoints: server address or singleplayer world. */
+	String worldKey();
+
+	/** The current dimension's id, e.g. "minecraft:overworld" or "0". */
+	String dimension();
+
+	/** True in first-person view (the crosshair only shows then). */
+	boolean firstPerson();
+
+	/** Y of the highest block at this column, or Integer.MIN_VALUE if the chunk isn't loaded. */
+	int topY(int x, int z);
+
+	/** Map color (0xRRGGBB) of the block at this position; 0 for air or unknown. */
+	int mapColor(int x, int y, int z);
+
 	final class ArmorPiece {
 		public final String name;
 		public final int damage;
 		public final int maxDamage;
+		/** The version's item stack, for drawing its icon (may be null). */
+		public final Object stack;
 
 		public ArmorPiece(String name, int damage, int maxDamage) {
+			this(name, damage, maxDamage, null);
+		}
+
+		public ArmorPiece(String name, int damage, int maxDamage, Object stack) {
 			this.name = name;
 			this.damage = damage;
 			this.maxDamage = maxDamage;
+			this.stack = stack;
 		}
 
 		public boolean damageable() {

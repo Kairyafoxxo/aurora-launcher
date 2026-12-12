@@ -2,6 +2,7 @@ package dev.aurora.client.legacy;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.aurora.client.common.AuroraCore;
+import dev.aurora.client.common.Crosshair;
 import dev.aurora.client.common.Hud;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -27,6 +28,7 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 	private KeyBinding settingsKey;
 	private KeyBinding zoomKey;
 	private KeyBinding sprintKey;
+	private KeyBinding waypointKey;
 	private boolean sprintHeldByUs;
 
 	@Override
@@ -34,10 +36,12 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 		final AuroraCore core = AuroraCore.init(FabricLoader.getInstance().getGameDir().toFile(), new LegacyOptions());
 		final LegacyState state = new LegacyState();
 		core.host = new LegacyHost(state);
+		core.state = state;
 
 		settingsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.settings", Keyboard.KEY_RSHIFT, "key.categories.aurora"));
 		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.zoom", Keyboard.KEY_C, "key.categories.aurora"));
 		sprintKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.toggle_sprint", Keyboard.KEY_V, "key.categories.aurora"));
+		waypointKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.waypoint", Keyboard.KEY_B, "key.categories.aurora"));
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(client -> core.started());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -48,7 +52,7 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> tick(client, core));
 
 		HudRenderCallback.EVENT.register((client, tickDelta) -> {
-			core.counters.onFrame(client.options.attackKey.isPressed(), client.options.useKey.isPressed());
+			core.frame(client.options.attackKey.isPressed(), client.options.useKey.isPressed());
 			core.features.updateZoom(zoomKey.isPressed() && client.currentScreen == null);
 			if (client.currentScreen instanceof LegacyScreens.HudEditor) return;
 			Window window = new Window(client);
@@ -63,6 +67,10 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 			f.screenH = window.getHeight();
 			f.sprintToggled = core.features.sprintToggled();
 			Hud.render(f);
+			// Vanilla's crosshair is hidden by InGameHudMixin when this one is on.
+			if (core.config.crosshair.enabled && state.firstPerson() && client.currentScreen == null) {
+				Crosshair.draw(canvas, core.config.crosshair, window.getWidth() / 2, window.getHeight() / 2, core.accent());
+			}
 			core.drawNotice(canvas, window.getWidth());
 			GlStateManager.color(1f, 1f, 1f, 1f);
 		});
@@ -74,6 +82,9 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 			if (screen == null) core.host.openSettings();
 		}
 		while (sprintKey.wasPressed()) core.features.pressToggleSprint();
+		while (waypointKey.wasPressed()) {
+			if (screen == null) core.addWaypointHere();
+		}
 
 		boolean want = core.features.sprintToggled() && client.player != null && screen == null;
 		if (want) {

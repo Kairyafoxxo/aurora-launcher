@@ -59,3 +59,52 @@ for flavor, sub in [("modern", "src/main/resources/assets/aurora/textures/gui/sp
     icon_dir = os.path.join(HERE, "..", flavor, "src/main/resources/assets/aurora")
     lg.resize((128, 128), Image.LANCZOS).save(os.path.join(icon_dir, "icon.png"))
 print("ok")
+
+# ---------- capes (64x32, standard cape + elytra layout) ----------
+
+CAPES = {
+    "aurora":  ((14, 22, 48), (29, 43, 82), [(70, 230, 176), (91, 140, 255)]),
+    "prism":   ((59, 91, 255), (120, 70, 210), [(169, 123, 255), (255, 255, 255)]),
+    "ember":   ((74, 23, 20), (160, 60, 25), [(255, 155, 61), (255, 209, 92)]),
+    "frost":   ((37, 73, 110), (20, 40, 70), [(159, 244, 255), (230, 250, 255)]),
+    "verdant": ((22, 58, 55), (10, 30, 28), [(92, 242, 160), (47, 211, 196)]),
+}
+
+def cape(top, bottom, ribbons):
+    img = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    px = img.load()
+    def grad(y, h):
+        t = y / max(1, h - 1)
+        return tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)) + (255,)
+    # cape faces: front (1,1) and back (12,1), 10x16; sides and top/bottom edges
+    for (ox, oy, w, h) in [(1, 1, 10, 16), (12, 1, 10, 16), (0, 1, 1, 16), (11, 1, 1, 16), (1, 0, 10, 1), (11, 0, 10, 1)]:
+        for y in range(h):
+            for x in range(w):
+                px[ox + x, oy + y] = grad(y if h > 1 else 0, h)
+    # aurora ribbons across both big faces
+    for face_x in (1, 12):
+        for i, col in enumerate(ribbons):
+            for x in range(10):
+                y = int(5 + i * 4 + 1.6 * math.sin((x + i * 3) / 1.7))
+                if 0 <= y < 16:
+                    px[face_x + x, 1 + y] = col + (255,)
+                    if y + 1 < 16 and i == 0:
+                        c = tuple(int(col[k] * 0.6 + top[k] * 0.4) for k in range(3))
+                        px[face_x + x, 2 + y] = c + (255,)
+        # small star emblem
+        px[face_x + 7, 3] = (255, 255, 255, 255)
+    # elytra area (22,0)-(46,22): same gradient with one ribbon
+    for y in range(22):
+        for x in range(22, 46):
+            px[x, y] = grad(y, 22)
+    for x in range(22, 46):
+        y = int(9 + 2 * math.sin(x / 2.2))
+        px[x, y] = ribbons[0] + (255,)
+    return img
+
+for flavor in ("modern", "legacy"):
+    out = os.path.join(HERE, "..", flavor, "src/main/resources/assets/aurora/textures/cape")
+    os.makedirs(out, exist_ok=True)
+    for name, (a, b, r) in CAPES.items():
+        cape(a, b, r).save(os.path.join(out, name + ".png"))
+print("capes ok")

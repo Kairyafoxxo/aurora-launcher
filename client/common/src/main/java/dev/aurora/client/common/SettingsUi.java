@@ -1,11 +1,16 @@
 package dev.aurora.client.common;
 
-/** The Right Shift menu: HUD, features and theme settings. */
+/** The Right Shift menu. */
 public final class SettingsUi {
-	private static final String[] TABS = {"HUD", "Features", "Theme"};
+	private static final String[] TABS = {"HUD", "Features", "Chat", "Crosshair", "Waypoints", "Cape", "Theme"};
 	private static int tab;
 	private final Ui ui = new Ui();
 	private int scroll;
+	private int maxScroll;
+
+	// Waypoint renaming
+	private AuroraConfig.Waypoint editing;
+	private final StringBuilder buffer = new StringBuilder();
 
 	public void render(Canvas c, int sw, int sh, int mouseX, int mouseY) {
 		final AuroraCore core = AuroraCore.get();
@@ -13,120 +18,43 @@ public final class SettingsUi {
 		ui.begin(c, mouseX, mouseY, core.accent());
 
 		c.fill(0, 0, sw, sh, 0x8C05080C);
-		int w = Math.min(380, sw - 24), h = Math.min(290, sh - 24);
+		int w = Math.min(440, sw - 24), h = Math.min(300, sh - 24);
 		int x = (sw - w) / 2, y = (sh - h) / 2;
 		ui.panel(x, y, w, h);
 
-		// Header
-		c.fill(x + 12, y + 14, x + 16, y + 22, core.accent());
-		c.text(AuroraCore.NAME, x + 22, y + 14, Colors.WHITE, false);
-		ui.tabs(TABS, tab, x + w - 12 - tabsWidth(c), y + 9, new Ui.IntAction() {
+		// Header and tabs
+		c.sprite(Sprites.LOGO, x + 12, y + 10, 12, 12);
+		c.text(AuroraCore.NAME, x + 30, y + 12, Colors.WHITE, false);
+		String keys = "C zoom   V sprint   B waypoint";
+		c.pushScale(0.75f);
+		c.text(keys, Math.round((x + w - 12) / 0.75f) - c.textWidth(keys), Math.round((y + 13) / 0.75f), Colors.MUTED, false);
+		c.popScale();
+		ui.tabs(TABS, tab, x + 10, y + 28, new Ui.IntAction() {
 			public void run(int v) {
 				tab = v;
 				scroll = 0;
+				stopEditing(false);
 			}
 		});
-		c.fill(x, y + 32, x + w, y + 33, 0x1AFFFFFF);
+		c.fill(x, y + 48, x + w, y + 49, 0x1AFFFFFF);
 
-		int cx = x + 16, cw = w - 32, cy = y + 42 - scroll;
-		int bodyTop = y + 34, bodyBottom = y + h - 38;
+		int cx = x + 16, cw = w - 32, cy = y + 56 - scroll;
+		int bodyTop = y + 50, bodyBottom = y + h - 38;
 		Canvas body = new ClipCanvas(c, bodyTop, bodyBottom);
 		ui.c = body;
 		ui.clipTop = bodyTop;
 		ui.clipBottom = bodyBottom;
 
-		if (tab == 0) {
-			for (final String id : Hud.ORDER) {
-				final AuroraConfig.Widget wdg = cfg.widget(id);
-				cy += ui.toggleRow(Hud.title(id), null, wdg.enabled, cx, cy, cw, save(new Runnable() {
-					public void run() {
-						wdg.enabled = !wdg.enabled;
-					}
-				})) + 2;
-			}
-			cy += 6;
-			cy += ui.toggleRow("Background behind widgets", null, cfg.hudBackground, cx, cy, cw, save(new Runnable() {
-				public void run() {
-					cfg.hudBackground = !cfg.hudBackground;
-				}
-			})) + 2;
-			cy += ui.toggleRow("Accent bar", null, cfg.hudAccentBar, cx, cy, cw, save(new Runnable() {
-				public void run() {
-					cfg.hudAccentBar = !cfg.hudAccentBar;
-				}
-			})) + 2;
-			cy += ui.toggleRow("Text shadow", null, cfg.hudTextShadow, cx, cy, cw, save(new Runnable() {
-				public void run() {
-					cfg.hudTextShadow = !cfg.hudTextShadow;
-				}
-			})) + 2;
-		} else if (tab == 1) {
-			cy += ui.toggleRow("Fullbright", "See clearly in the dark.", cfg.fullbright, cx, cy, cw, new Runnable() {
-				public void run() {
-					core.features.setFullbright(!cfg.fullbright);
-				}
-			}) + 2;
-			cy += ui.toggleRow("Toggle sprint", "Press the Toggle sprint key (V) to keep sprinting.", cfg.toggleSprint, cx, cy, cw, save(new Runnable() {
-				public void run() {
-					cfg.toggleSprint = !cfg.toggleSprint;
-				}
-			})) + 2;
-			cy += ui.toggleRow("Smooth zoom", "Hold the Zoom key (C) to zoom in.", cfg.smoothZoom, cx, cy, cw, save(new Runnable() {
-				public void run() {
-					cfg.smoothZoom = !cfg.smoothZoom;
-				}
-			})) + 2;
-			// Zoom level stepper
-			body.text("Zoom level", cx, cy + 6, Colors.WHITE, false);
-			String level = String.format(java.util.Locale.ROOT, "%.1fx", cfg.zoomFactor);
-			int sx = cx + cw - 70;
-			ui.button("-", sx, cy + 2, 18, 16, Ui.SECONDARY, save(new Runnable() {
-				public void run() {
-					cfg.zoomFactor = Math.max(1.5f, cfg.zoomFactor - 0.5f);
-				}
-			}));
-			body.textCentered(level, sx + 35, cy + 6, Colors.TEXT, false);
-			ui.button("+", sx + 52, cy + 2, 18, 16, Ui.SECONDARY, save(new Runnable() {
-				public void run() {
-					cfg.zoomFactor = Math.min(10f, cfg.zoomFactor + 0.5f);
-				}
-			}));
-			cy += 24;
-			cy += ui.toggleRow("Copy screenshots", ScreenshotCopier.supported() ? "New screenshots go to your clipboard." : "Not available on macOS.", cfg.screenshotCopy, cx, cy, cw, save(new Runnable() {
-				public void run() {
-					cfg.screenshotCopy = !cfg.screenshotCopy;
-				}
-			})) + 2;
-			cy += ui.toggleRow("Aurora menus", "Aurora's title screen and pause menu styling.", cfg.customMenus, cx, cy, cw, save(new Runnable() {
-				public void run() {
-					cfg.customMenus = !cfg.customMenus;
-				}
-			})) + 2;
-		} else {
-			cy += ui.toggleRow("Match the launcher's accent", core.launcherAccent == null ? "Start the game from Aurora Launcher to use this." : "Uses " + Colors.toHex(core.launcherAccent) + " from Aurora Launcher.", cfg.useLauncherAccent, cx, cy, cw, save(new Runnable() {
-				public void run() {
-					cfg.useLauncherAccent = !cfg.useLauncherAccent;
-				}
-			})) + 8;
-			body.text("Accent color", cx, cy, cfg.useLauncherAccent && core.launcherAccent != null ? Colors.MUTED : Colors.WHITE, false);
-			cy += 14;
-			String[] swatches = {"#3b5bff", "#2fd39a", "#8b5cf6", "#ec4899", "#ef4444", "#f97316", "#eab308", "#14b8a6"};
-			int sx = cx;
-			for (final String hex : swatches) {
-				int col = Colors.parseHex(hex, 0);
-				body.fill(sx, cy, sx + 20, cy + 20, col);
-				if (hex.equalsIgnoreCase(cfg.accent)) body.outline(sx - 2, cy - 2, sx + 22, cy + 22, Colors.WHITE);
-				ui.region(sx, cy, 20, 20, save(new Runnable() {
-					public void run() {
-						cfg.accent = hex;
-						cfg.useLauncherAccent = false;
-					}
-				}));
-				sx += 26;
-			}
-			cy += 30;
+		switch (tab) {
+			case 0: cy = hudTab(body, cfg, cx, cy, cw); break;
+			case 1: cy = featuresTab(body, core, cfg, cx, cy, cw); break;
+			case 2: cy = chatTab(cfg, cx, cy, cw); break;
+			case 3: cy = crosshairTab(body, core, cfg, cx, cy, cw); break;
+			case 4: cy = waypointsTab(body, core, cfg, cx, cy, cw); break;
+			case 5: cy = capeTab(body, core, cfg, cx, cy, cw); break;
+			default: cy = themeTab(body, core, cfg, cx, cy, cw); break;
 		}
-		int contentH = cy + scroll - (y + 42);
+		int contentH = cy + scroll - (y + 56);
 		maxScroll = Math.max(0, contentH - (bodyBottom - bodyTop - 12));
 		ui.c = c;
 		ui.clipTop = Integer.MIN_VALUE;
@@ -141,21 +69,357 @@ public final class SettingsUi {
 		});
 		ui.button("Done", x + w - 12 - 70, y + h - 28, 70, 20, Ui.PRIMARY, new Runnable() {
 			public void run() {
+				stopEditing(true);
 				core.host.back();
 			}
 		});
 	}
 
-	private int maxScroll;
+	// ---------- tabs ----------
+
+	private int hudTab(Canvas body, final AuroraConfig cfg, int cx, int cy, int cw) {
+		for (final String id : Hud.ORDER) {
+			final AuroraConfig.Widget wdg = cfg.widget(id);
+			cy += ui.toggleRow(Hud.title(id), null, wdg.enabled, cx, cy, cw, save(new Runnable() {
+				public void run() {
+					wdg.enabled = !wdg.enabled;
+				}
+			})) + 2;
+		}
+		cy = stepper(body, "Minimap zoom", cfg.minimapZoom + " block" + (cfg.minimapZoom > 1 ? "s" : "") + " per pixel", cx, cy, cw, new Runnable() {
+			public void run() {
+				cfg.minimapZoom = Math.max(1, cfg.minimapZoom - 1);
+			}
+		}, new Runnable() {
+			public void run() {
+				cfg.minimapZoom = Math.min(4, cfg.minimapZoom + 1);
+			}
+		});
+		cy += 6;
+		cy += ui.toggleRow("Background behind widgets", null, cfg.hudBackground, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.hudBackground = !cfg.hudBackground;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Accent bar", null, cfg.hudAccentBar, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.hudAccentBar = !cfg.hudAccentBar;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Text shadow", "Widget sizes: open Edit HUD layout and scroll over a widget.", cfg.hudTextShadow, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.hudTextShadow = !cfg.hudTextShadow;
+			}
+		})) + 2;
+		return cy;
+	}
+
+	private int featuresTab(Canvas body, final AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {
+		cy += ui.toggleRow("Fullbright", "See clearly in the dark.", cfg.fullbright, cx, cy, cw, new Runnable() {
+			public void run() {
+				core.features.setFullbright(!cfg.fullbright);
+			}
+		}) + 2;
+		cy += ui.toggleRow("Toggle sprint", "Press the Toggle sprint key (V) to keep sprinting.", cfg.toggleSprint, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.toggleSprint = !cfg.toggleSprint;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Smooth zoom", "Hold the Zoom key (C) to zoom in.", cfg.smoothZoom, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.smoothZoom = !cfg.smoothZoom;
+			}
+		})) + 2;
+		cy = stepper(body, "Zoom level", String.format(java.util.Locale.ROOT, "%.1fx", cfg.zoomFactor), cx, cy, cw, new Runnable() {
+			public void run() {
+				cfg.zoomFactor = Math.max(1.5f, cfg.zoomFactor - 0.5f);
+			}
+		}, new Runnable() {
+			public void run() {
+				cfg.zoomFactor = Math.min(10f, cfg.zoomFactor + 0.5f);
+			}
+		});
+		cy += ui.toggleRow("Copy screenshots", ScreenshotCopier.supported() ? "New screenshots go to your clipboard." : "Not available on macOS.", cfg.screenshotCopy, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.screenshotCopy = !cfg.screenshotCopy;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Aurora menus", "Aurora's title screen and pause menu styling.", cfg.customMenus, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.customMenus = !cfg.customMenus;
+			}
+		})) + 2;
+		return cy;
+	}
+
+	private int chatTab(final AuroraConfig cfg, int cx, int cy, int cw) {
+		cy += ui.toggleRow("Timestamps", "Show the time before each chat message.", cfg.chat.timestamps, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.chat.timestamps = !cfg.chat.timestamps;
+			}
+		})) + 2;
+		cy += ui.toggleRow("24-hour time", cfg.chat.twentyFourHour ? "Like 14:05." : "Like 2:05 PM.", cfg.chat.twentyFourHour, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.chat.twentyFourHour = !cfg.chat.twentyFourHour;
+			}
+		})) + 2;
+		String hint = AuroraCore.get().state != null && "1.8.9".equals(AuroraCore.get().state.minecraftVersion())
+				? "Repeated messages collapse into one line with a count."
+				: "Repeats of the last message within a minute are hidden.";
+		cy += ui.toggleRow("Stack repeated messages", hint, cfg.chat.stackRepeats, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.chat.stackRepeats = !cfg.chat.stackRepeats;
+			}
+		})) + 2;
+		return cy;
+	}
+
+	private int crosshairTab(Canvas body, AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {
+		final AuroraConfig.Crosshair ch = cfg.crosshair;
+		cy += ui.toggleRow("Custom crosshair", "Replaces the vanilla crosshair.", ch.enabled, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				ch.enabled = !ch.enabled;
+			}
+		})) + 6;
+		// Preview
+		int pw = 64, px = cx + cw - pw;
+		body.fill(px, cy, px + pw, cy + 64, 0xFF5A7FB0);
+		body.fill(px, cy + 40, px + pw, cy + 64, 0xFF4E7A35);
+		if (cy >= ui.clipTop && cy + 64 <= ui.clipBottom) Crosshair.draw(body, ch, px + pw / 2, cy + 32, core.accent());
+		body.text("Style", cx, cy, Colors.MUTED, false);
+		int bx = cx, by = cy + 12;
+		for (int i = 0; i < Crosshair.STYLES.length; i++) {
+			final String st = Crosshair.STYLES[i];
+			int bw = body.textWidth(Crosshair.NAMES[i]) + 12;
+			if (bx + bw > px - 8) {
+				bx = cx;
+				by += 20;
+			}
+			ui.button(Crosshair.NAMES[i], bx, by, bw, 16, st.equals(ch.style) ? Ui.PRIMARY : Ui.SECONDARY, save(new Runnable() {
+				public void run() {
+					ch.style = st;
+				}
+			}));
+			bx += bw + 4;
+		}
+		cy = Math.max(by + 22, cy + 70);
+		cy = stepper(body, "Size", String.valueOf(ch.size), cx, cy, cw, new Runnable() {
+			public void run() {
+				ch.size = Math.max(1, ch.size - 1);
+			}
+		}, new Runnable() {
+			public void run() {
+				ch.size = Math.min(15, ch.size + 1);
+			}
+		});
+		cy = stepper(body, "Gap", String.valueOf(ch.gap), cx, cy, cw, new Runnable() {
+			public void run() {
+				ch.gap = Math.max(0, ch.gap - 1);
+			}
+		}, new Runnable() {
+			public void run() {
+				ch.gap = Math.min(10, ch.gap + 1);
+			}
+		});
+		cy = stepper(body, "Thickness", String.valueOf(ch.thickness), cx, cy, cw, new Runnable() {
+			public void run() {
+				ch.thickness = Math.max(1, ch.thickness - 1);
+			}
+		}, new Runnable() {
+			public void run() {
+				ch.thickness = Math.min(4, ch.thickness + 1);
+			}
+		});
+		cy += ui.toggleRow("Dark outline", null, ch.outline, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				ch.outline = !ch.outline;
+			}
+		})) + 4;
+		body.text("Color", cx, cy, Colors.MUTED, false);
+		cy += 12;
+		String[] colors = {"accent", "#ffffff", "#ff4b4b", "#3cff7a", "#4bd6ff", "#ffe14b", "#ff6bd5", "#000000"};
+		int sx = cx;
+		for (final String col : colors) {
+			int fill = "accent".equals(col) ? core.accent() : Colors.parseHex(col, 0xFFFFFFFF);
+			body.fill(sx, cy, sx + 18, cy + 18, fill);
+			if ("accent".equals(col)) body.textCentered("A", sx + 9, cy + 5, Colors.WHITE, true);
+			if (col.equalsIgnoreCase(ch.color)) body.outline(sx - 2, cy - 2, sx + 20, cy + 20, Colors.WHITE);
+			ui.region(sx, cy, 18, 18, save(new Runnable() {
+				public void run() {
+					ch.color = col;
+				}
+			}));
+			sx += 24;
+		}
+		return cy + 26;
+	}
+
+	private int waypointsTab(Canvas body, final AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {
+		final GameState st = core.state;
+		if (st == null || !st.inWorld()) {
+			body.text("Join a world to see and add its waypoints.", cx, cy + 4, Colors.MUTED, false);
+			return cy + 20;
+		}
+		ui.button("Add waypoint here", cx, cy, 120, 18, Ui.PRIMARY, new Runnable() {
+			public void run() {
+				core.addWaypointHere();
+			}
+		});
+		body.text("or press B in game", cx + 128, cy + 5, Colors.MUTED, false);
+		cy += 26;
+		final java.util.List<AuroraConfig.Waypoint> list = Waypoints.forWorld(cfg, st.worldKey());
+		if (list.isEmpty()) {
+			body.text("No waypoints in this world yet.", cx, cy + 2, Colors.MUTED, false);
+			return cy + 16;
+		}
+		for (int i = 0; i < list.size(); i++) {
+			final AuroraConfig.Waypoint wp = list.get(i);
+			int rowH = 22;
+			boolean here = st.dimension().equals(wp.dimension);
+			// color chip: click to change
+			body.fill(cx, cy + 4, cx + 12, cy + 16, wp.color);
+			ui.region(cx, cy + 4, 12, 12, save(new Runnable() {
+				public void run() {
+					wp.color = Waypoints.nextColor(wp.color);
+				}
+			}));
+			int nx = cx + 18;
+			if (wp == editing) {
+				body.fill(nx - 2, cy + 2, nx + 150, cy + 18, 0xFF0B0F14);
+				body.outline(nx - 2, cy + 2, nx + 150, cy + 18, ui.accent);
+				boolean caret = (System.currentTimeMillis() / 500) % 2 == 0;
+				body.text(buffer + (caret ? "_" : ""), nx + 2, cy + 6, Colors.WHITE, false);
+			} else {
+				body.text(wp.name, nx, cy + 6, here ? Colors.WHITE : Colors.MUTED, false);
+				ui.region(nx, cy + 2, Math.max(60, body.textWidth(wp.name)), 16, new Runnable() {
+					public void run() {
+						startEditing(wp);
+					}
+				});
+			}
+			String info = here ? Math.round(Waypoints.distance(st, wp)) + "m  " + wp.x + " " + wp.y + " " + wp.z : "other dimension";
+			int ix = cx + cw - 70 - body.textWidth(info);
+			body.text(info, ix, cy + 6, Colors.MUTED, false);
+			ui.toggle(wp.visible, cx + cw - 58, cy + 5, save(new Runnable() {
+				public void run() {
+					wp.visible = !wp.visible;
+				}
+			}));
+			ui.button("x", cx + cw - 18, cy + 3, 18, 16, Ui.GHOST, save(new Runnable() {
+				public void run() {
+					if (editing == wp) stopEditing(false);
+					list.remove(wp);
+				}
+			}));
+			cy += rowH;
+		}
+		body.text("Click a name to rename it. Click the color to change it.", cx, cy + 4, Colors.MUTED, false);
+		return cy + 18;
+	}
+
+	private int capeTab(Canvas body, final AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {
+		body.text("Only you can see your cape.", cx, cy, Colors.MUTED, false);
+		cy += 14;
+		int tile = 52, gap = 8, perRow = Math.max(1, (cw + gap) / (tile + gap));
+		for (int i = 0; i < Capes.IDS.length; i++) {
+			final String id = Capes.IDS[i];
+			int col = i % perRow, row = i / perRow;
+			int tx = cx + col * (tile + gap), ty = cy + row * (tile + 22);
+			boolean sel = id.equals(cfg.cape);
+			boolean available = !"custom".equals(id) || core.customCapeFile.isFile();
+			body.fill(tx, ty, tx + tile, ty + tile, 0xFF0B0F14);
+			// cape shape preview
+			int[] pv = Capes.PREVIEW[i];
+			body.gradientV(tx + 14, ty + 6, tx + tile - 14, ty + tile - 6, pv[0], pv[1]);
+			if ("none".equals(id)) body.fill(tx + 14, ty + 6, tx + tile - 14, ty + tile - 6, 0xFF1A2229);
+			body.outline(tx, ty, tx + tile, ty + tile, sel ? ui.accent : 0x22FFFFFF);
+			if (sel) body.outline(tx + 1, ty + 1, tx + tile - 1, ty + tile - 1, ui.accent);
+			body.textCentered(Capes.NAMES[i], tx + tile / 2, ty + tile + 4, available ? Colors.WHITE : Colors.MUTED, false);
+			if (available) {
+				ui.region(tx, ty, tile, tile + 14, save(new Runnable() {
+					public void run() {
+						cfg.cape = id;
+					}
+				}));
+			}
+		}
+		int rows = (Capes.IDS.length + perRow - 1) / perRow;
+		cy += rows * (tile + 22);
+		body.text("For your own image, pick one in Aurora Launcher: Settings, Aurora Client.", cx, cy, Colors.MUTED, false);
+		return cy + 14;
+	}
+
+	private int themeTab(Canvas body, final AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {
+		cy += ui.toggleRow("Match the launcher's accent", core.launcherAccent == null ? "Start the game from Aurora Launcher to use this." : "Uses " + Colors.toHex(core.launcherAccent) + " from Aurora Launcher.", cfg.useLauncherAccent, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.useLauncherAccent = !cfg.useLauncherAccent;
+			}
+		})) + 8;
+		body.text("Accent color", cx, cy, cfg.useLauncherAccent && core.launcherAccent != null ? Colors.MUTED : Colors.WHITE, false);
+		cy += 14;
+		String[] swatches = {"#3b5bff", "#2fd39a", "#8b5cf6", "#ec4899", "#ef4444", "#f97316", "#eab308", "#14b8a6"};
+		int sx = cx;
+		for (final String hex : swatches) {
+			body.fill(sx, cy, sx + 20, cy + 20, Colors.parseHex(hex, 0));
+			if (hex.equalsIgnoreCase(cfg.accent)) body.outline(sx - 2, cy - 2, sx + 22, cy + 22, Colors.WHITE);
+			ui.region(sx, cy, 20, 20, save(new Runnable() {
+				public void run() {
+					cfg.accent = hex;
+					cfg.useLauncherAccent = false;
+				}
+			}));
+			sx += 26;
+		}
+		return cy + 30;
+	}
+
+	/** "Label   [-] value [+]" row. */
+	private int stepper(Canvas body, String label, String value, int cx, int cy, int cw, Runnable minus, Runnable plus) {
+		body.text(label, cx, cy + 6, Colors.WHITE, false);
+		int vw = Math.max(40, body.textWidth(value) + 10);
+		int sx = cx + cw - (36 + vw);
+		ui.button("-", sx, cy + 2, 18, 16, Ui.SECONDARY, save(minus));
+		body.textCentered(value, sx + 18 + vw / 2, cy + 6, Colors.TEXT, false);
+		ui.button("+", sx + 18 + vw, cy + 2, 18, 16, Ui.SECONDARY, save(plus));
+		return cy + 24;
+	}
+
+	// ---------- text editing (waypoint names) ----------
+
+	public boolean editing() {
+		return editing != null;
+	}
+
+	private void startEditing(AuroraConfig.Waypoint wp) {
+		stopEditing(true);
+		editing = wp;
+		buffer.setLength(0);
+		buffer.append(wp.name);
+	}
+
+	/** Ends editing; saves the name if {@code keep}. */
+	public void stopEditing(boolean keep) {
+		if (editing != null && keep) {
+			String name = buffer.toString().trim();
+			if (!name.isEmpty()) editing.name = name;
+			AuroraCore.get().save();
+		}
+		editing = null;
+	}
+
+	public void typed(String text) {
+		if (editing == null || text == null) return;
+		for (char ch : text.toCharArray()) {
+			if (ch >= 32 && ch != 127 && buffer.length() < 32) buffer.append(ch);
+		}
+	}
+
+	public void backspace() {
+		if (editing != null && buffer.length() > 0) buffer.setLength(buffer.length() - 1);
+	}
 
 	public void scroll(double amount) {
 		scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.round(amount * 16)));
-	}
-
-	private static int tabsWidth(Canvas c) {
-		int w = 0;
-		for (String t : TABS) w += c.textWidth(t) + 16 + 4;
-		return w - 4;
 	}
 
 	private static Runnable save(final Runnable r) {
@@ -168,7 +432,8 @@ public final class SettingsUi {
 	}
 
 	public boolean click(double mx, double my) {
-		return ui.click(mx, my);
+		boolean hit = ui.click(mx, my);
+		return hit;
 	}
 
 	/** Hides drawing outside the scrolling body (simple vertical clip by row). */

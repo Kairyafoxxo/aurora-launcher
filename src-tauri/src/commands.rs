@@ -269,6 +269,20 @@ pub fn set_instance_icon(state: State<'_, AppState>, id: String, path: String) -
     Ok(view(&state, instances::set_custom_icon(&state.paths, &id, &PathBuf::from(path))?))
 }
 
+/// Whether a custom cape image is set (Aurora Client shows it when "Custom" is picked in game).
+#[tauri::command]
+pub fn cape_info(state: State<'_, AppState>) -> R<Option<String>> {
+    Ok(client::cape_data_url(&state.paths))
+}
+
+/// Sets the custom cape from a PNG, or clears it when `path` is null.
+#[tauri::command]
+pub fn set_cape(state: State<'_, AppState>, path: Option<String>) -> R<Option<String>> {
+    let p = path.map(PathBuf::from);
+    client::set_cape(&state.paths, p.as_deref())?;
+    cape_info(state)
+}
+
 /// Sets the instance's banner art from an image file, or clears it when `path` is null.
 #[tauri::command]
 pub fn set_instance_art(state: State<'_, AppState>, id: String, path: Option<String>) -> R<InstanceView> {

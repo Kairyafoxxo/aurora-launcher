@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "dev.aurora.client.modern.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ChatComponentMixin",
+		"PlayerInfoMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

@@ -6,6 +6,10 @@ import net.minecraft.client.resource.language.I18n;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.ClientPlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.material.MaterialColor;
+import net.minecraft.client.network.ServerInfo;
+import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -34,7 +38,7 @@ final class LegacyState implements GameState {
 			ItemStack s = armor[i];
 			if (s == null) continue;
 			boolean dmg = s.isDamageable();
-			out.add(new ArmorPiece(s.getCustomName(), dmg ? s.getDamage() : 0, dmg ? s.getMaxDamage() : 0));
+			out.add(new ArmorPiece(s.getCustomName(), dmg ? s.getDamage() : 0, dmg ? s.getMaxDamage() : 0, s));
 		}
 		return out;
 	}
@@ -58,4 +62,27 @@ final class LegacyState implements GameState {
 	public boolean useDown() { return mc().options.useKey.isPressed(); }
 	public boolean sprinting() { return player().isSprinting(); }
 	public String minecraftVersion() { return "1.8.9"; }
+
+	public String worldKey() {
+		MinecraftClient mc = mc();
+		if (mc.isIntegratedServerRunning() && mc.getServer() != null) return "sp:" + mc.getServer().getLevelName();
+		ServerInfo server = mc.getCurrentServerEntry();
+		return server != null ? "mp:" + server.address : "unknown";
+	}
+
+	public String dimension() { return String.valueOf(player().dimension); }
+
+	public boolean firstPerson() { return mc().options.perspective == 0; }
+
+	public int topY(int x, int z) {
+		if (mc().world == null || mc().world.getChunk(x >> 4, z >> 4).isEmpty()) return Integer.MIN_VALUE;
+		return mc().world.getTopPosition(new BlockPos(x, 0, z)).getY() - 1;
+	}
+
+	public int mapColor(int x, int y, int z) {
+		if (mc().world == null) return 0;
+		BlockState state = mc().world.getBlockState(new BlockPos(x, y, z));
+		MaterialColor color = state.getBlock().getMaterialColor(state);
+		return color == null ? 0 : color.color;
+	}
 }

@@ -39,6 +39,8 @@ fn main() {
             commands::duplicate_instance,
             commands::set_instance_icon,
             commands::set_instance_art,
+            commands::cape_info,
+            commands::set_cape,
             commands::list_content,
             commands::set_content_enabled,
             commands::delete_content,

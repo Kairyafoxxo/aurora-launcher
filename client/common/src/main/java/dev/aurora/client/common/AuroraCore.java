@@ -14,7 +14,13 @@ public final class AuroraCore {
 	public final Counters counters = new Counters();
 	public final Features features;
 	public final ScreenshotCopier screenshots;
+	public final Minimap minimap = new Minimap();
+	public final ChatTweaks chat = new ChatTweaks();
+	/** A cape image the player picked in Aurora Launcher (copied here before launch). */
+	public final File customCapeFile;
 	public Host host;
+	/** The version's game data, so menus can reach it. */
+	public GameState state;
 
 	private String notice;
 	private long noticeUntil;
@@ -26,6 +32,7 @@ public final class AuroraCore {
 		this.launcherAccent = ThemeSync.launcherAccent(configDir);
 		this.features = new Features(options, config, configFile);
 		this.screenshots = new ScreenshotCopier(new File(gameDir, "screenshots"));
+		this.customCapeFile = new File(configDir, "cape.png");
 	}
 
 	/** Safe to call before the game's options exist. Call {@link #started()} once they do. */
@@ -54,6 +61,28 @@ public final class AuroraCore {
 
 	public void save() {
 		config.save(configFile);
+	}
+
+	/** The cape to draw, or null for none. "custom" means {@link #customCapeFile}. */
+	public String activeCape() {
+		String id = config.cape;
+		if ("custom".equals(id)) return customCapeFile.isFile() ? "custom" : null;
+		return Capes.bundled(id);
+	}
+
+	/** Adds a waypoint where the player stands (the "Add waypoint" key). */
+	public void addWaypointHere() {
+		if (state == null || !state.inWorld()) return;
+		AuroraConfig.Waypoint w = Waypoints.addHere(config, state);
+		save();
+		notice("Added " + w.name + " at " + w.x + " " + w.y + " " + w.z);
+	}
+
+	/** Per-frame HUD work: counters and minimap sampling. */
+	public void frame(boolean attackDown, boolean useDown) {
+		counters.onFrame(attackDown, useDown);
+		AuroraConfig.Widget mm = config.widget("minimap");
+		if (state != null && mm != null && mm.enabled) minimap.update(state, Math.max(1, Math.min(4, config.minimapZoom)));
 	}
 
 	/** Shows a short message at the top of the screen. */
