@@ -96,7 +96,7 @@ public final class AuroraClientMod implements ClientModInitializer {
 		core.tick(optionsOpen);
 
 		// Zoom still works with the HUD hidden (F1), when HUD elements don't run.
-		if (mc.options.hideGui) core.features.updateZoom(zoomKey.isDown() && screen == null);
+		if (mc.gui.hud.isHidden()) core.features.updateZoom(zoomKey.isDown() && screen == null);
 
 		if (screen instanceof TitleScreen && core.config.customMenus && !classicMenu) {
 			mc.gui.setScreen(new AuroraTitleScreen(new ModernState().minecraftVersion()));
