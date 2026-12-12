@@ -130,7 +130,7 @@ jobs:
       - name: Collect release files
         run: |
           mkdir -p release
-          find dist -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.rpm' -o -name 'aurora-client-*.jar' \) -exec cp {} release/ \;
+          find dist -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name 'Aurora*.AppImage' -o -name '*.rpm' -o -name 'aurora-client-*.jar' \) -exec cp {} release/ \;
           ls -la release
 
       - name: Publish release
