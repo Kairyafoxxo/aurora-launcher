@@ -104,3 +104,44 @@ jobs:
             target/release/bundle/**/*.rpm
             target/universal-apple-darwin/release/bundle/**/*.dmg
           if-no-files-found: ignore
+
+  # Publish every successful build of main as a GitHub Release.
+  release:
+    needs: [launcher]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the version
+        id: ver
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION-build.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Get everything that was built
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Collect release files
+        run: |
+          mkdir -p release
+          find dist -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.rpm' -o -name 'aurora-client-*.jar' \) -exec cp {} release/ \;
+          ls -la release
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Aurora Launcher ${{ steps.ver.outputs.version }} (build ${{ github.run_number }})
+          generate_release_notes: true
+          make_latest: true
+          body: |
+            Installers for Windows (`.msi` or `-setup.exe`), macOS (`.dmg`) and Linux (`.deb`, `.AppImage`, `.rpm`).
+            The Aurora Client mod is already inside the launcher; the `aurora-client-*.jar` files are here for manual installs.
+          files: release/*

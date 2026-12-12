@@ -34,7 +34,7 @@ A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust an
 
 The UI is plain HTML, CSS and JavaScript in `ui/`, with no Node build step. Edit and reload.
 
-**Don't want to set up a build machine?** Push this folder to a GitHub repository. The included workflow (`.github/workflows/build.yml`) builds Windows, macOS and Linux installers. Find them under the run's Artifacts.
+**Don't want to set up a build machine?** Push to `main` on GitHub. The workflow (`.github/workflows/build.yml`) builds both Aurora Client mods and the Windows, macOS and Linux installers, then publishes them as a new GitHub Release (tagged `v<version>-build.<number>`, with notes listing the changes). The newest one is always under **Releases → Latest**. To change the version number, edit `version` in `src-tauri/tauri.conf.json`.
 
 ## Aurora Client (in game)
 
