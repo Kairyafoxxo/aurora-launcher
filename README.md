@@ -1,0 +1,178 @@
+# Aurora Launcher
+
+A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust and Fabric. Like OneClient, it's two halves: a launcher with full-window art and a big Launch button, and **Aurora Client**, a mod that adds HUD widgets, Aurora menus, zoom, fullbright and toggle sprint in game. It also imports Modrinth modpacks (`.mrpack`) and has more ways to make it yours.
+
+## Features
+
+- **Home**: the selected instance's art fills the window, with its name, a Launch button, and your recent instances as large art cards underneath. Click a card to switch, double-click to launch.
+- **Instances**: separate game folders with their own version, mods, worlds and settings. Group them, favorite them, give them one of 13 pixel icons or your own image, duplicate or delete them. Each one gets its own generated aurora scene as banner art, or any image you choose.
+- **Fabric and Legacy Fabric**: pick any loader version, or go vanilla. Old versions such as 1.8.9 use Legacy Fabric automatically.
+- **Aurora Client**: the in-game client (below), installed and kept up to date by the launcher, with a curated set of mods you pick by category.
+- **Modpacks**: import `.mrpack` files (button, or drag the file onto the window), or install packs straight from Modrinth. Files are checked against their SHA-512/SHA-1 hashes, and paths and download hosts are validated so a pack can't write outside its instance or download from arbitrary servers.
+- **Modrinth browser**: search mods, modpacks, resource packs and shaders. Results are filtered to the target instance's Minecraft version. Required dependencies install automatically; pick older versions from the Versions list.
+- **Mod management**: turn mods, resource packs and shaders on or off, delete them, or drop `.jar`/`.zip` files onto an instance.
+- **Per-instance settings**: memory, Java path, JVM arguments, game arguments, window size, fullscreen, Minecraft and loader version.
+- **Automatic Java**: downloads the exact Java runtime each Minecraft version asks for (Mojang's runtimes, with Adoptium as a fallback, e.g. for Linux on ARM). Or point at your own.
+- **Accounts**: Microsoft sign-in with a short code (device-code flow, no browser redirect). Offline profiles unlock once a Microsoft account that owns the game is added. Tokens never reach the UI and are redacted from logs.
+- **Live logs**: the game's output in the Logs tab, with warnings and errors highlighted.
+- **Customization**: three palettes (Aurora, Midnight, Deepslate) in dark, light or follow-system mode; 8 accent presets or any color; per-instance banner art or one background image for everything, with dim and blur; art on every page or only Home; corner roundness; compact layout; optional block bevels; Poppins, your system font or any installed font; and a Custom CSS box.
+
+## Build and run
+
+1. Install Rust: https://rustup.rs
+2. Install Tauri's system prerequisites for your OS: https://v2.tauri.app/start/prerequisites/
+   (Windows: WebView2 and the MSVC build tools. Linux: `libwebkit2gtk-4.1-dev` and friends.)
+3. Install the Tauri CLI:
+   ```
+   cargo install tauri-cli --version "^2" --locked
+   ```
+4. From this folder:
+   ```
+   cargo tauri dev      # run with hot reload of the UI
+   cargo tauri build    # make an installer in target/release/bundle/
+   ```
+
+The UI is plain HTML, CSS and JavaScript in `ui/`, with no Node build step. Edit and reload.
+
+**Don't want to set up a build machine?** Push this folder to a GitHub repository. The included workflow (`.github/workflows/build.yml`) builds Windows, macOS and Linux installers. Find them under the run's Artifacts.
+
+## Aurora Client (in game)
+
+Aurora Client is a Fabric mod that ships inside the launcher. Turn it on per instance (it's on by default for new instances that support it).
+
+| Minecraft | Loader | Build |
+| --- | --- | --- |
+| 26.4 and 26.4.x | Fabric | `aurora-client-modern` |
+| 1.8.9 | Legacy Fabric | `aurora-client-legacy` |
+
+**In game**
+
+- **Right Shift** opens Aurora settings: turn HUD widgets on and off, features, and the accent color.
+- **C** zooms (hold). Zoom level and smooth zoom are in settings.
+- **V** toggles sprint, once Toggle sprint is turned on in settings.
+- All three keys can be changed in Minecraft's Controls settings, under "Aurora Client".
+
+**Features**
+
+- HUD widgets: FPS, coordinates and facing, sprint status, clicks per second, keystrokes (WASD, mouse buttons with CPS, space bar), armor durability, potion effects. Drag them anywhere with **Edit HUD layout**; right-click a widget there to show or hide it. Positions are saved as fractions of the screen, so they survive resizing.
+- Aurora title screen and pause menu, styled like the launcher. **Classic menu** on the title screen switches back to vanilla until the game restarts, and **Aurora menus** in settings turns them off for good.
+- Fullbright, smooth zoom, toggle sprint.
+- Copy screenshots: new screenshots (F2) go straight to your clipboard (Windows and Linux).
+- The in-game accent color follows the launcher's theme. Aurora writes it to `config/aurora-client/theme.json` before each launch.
+
+Settings are saved in each instance at `config/aurora-client/settings.json`. Aurora puts your real gamma back when the game closes or when you open Minecraft's options, so fullbright never sticks in `options.txt`.
+
+**Curated mods.** Like OneClient's setup, you pick categories and Aurora keeps those mods installed and updated from Modrinth (checked at most every 6 hours, and right away when you change the selection):
+
+| Category | Mods (26.4) |
+| --- | --- |
+| Performance | Sodium, Lithium, FerriteCore, EntityCulling, ImmediatelyFast |
+| Mod menu | Mod Menu (adds a Mods button to the Aurora title screen) |
+| Shaders and visuals | Iris, Continuity |
+| Quality of life | AppleSkin, Mouse Tweaks |
+
+Fabric API (26.4) or Legacy Fabric API (1.8.9) is always installed, since Aurora Client needs it. A mod with no build for the instance's version yet is skipped and noted in the Logs tab. If you turn one of these mods off on the Mods tab, it stays off through updates. Edit the lists in `crates/launcher-core/src/client.rs`.
+
+**Building the mod**
+
+The GitHub workflow builds both mods and bundles them into the launcher automatically. To build them yourself:
+
+```
+cd client/modern && ./gradlew build     # needs JDK 25
+cd client/legacy && ./gradlew build     # needs JDK 17 or newer
+```
+
+Then copy the jars from `build/libs/` (not the `-sources` ones) into `src-tauri/resources/client/` before building the launcher. Or drop them into the launcher's data folder under `client-jars/` to use them without rebuilding.
+
+Most of the client (HUD, menus, editor, config, zoom and fullbright logic) is plain Java in `client/common`, shared by both builds. Each version only adapts drawing, input and game data (`client/modern`, `client/legacy`). The title background and logo are original art made by `client/art/make_art.py`.
+
+## Set up Microsoft sign-in (one time)
+
+Minecraft only accepts sign-ins from registered Azure apps, so you need your own app ID. It's free.
+
+1. Go to https://portal.azure.com and open **App registrations**, then **New registration**.
+2. Name it (e.g. "Aurora Launcher"). Under supported account types choose **Personal Microsoft accounts only**. No redirect URI is needed. Click **Register**.
+3. On the app's **Authentication** page, set **Allow public client flows** to **Yes** and save. (Aurora uses the device-code flow, which needs this.)
+4. Copy the **Application (client) ID** from the Overview page.
+5. **Ask Mojang for Minecraft API access.** New Azure apps must be approved before they can sign in to Minecraft; until then sign-in fails with a "Minecraft rejected this Azure app" message. The form is linked from Mojang's help article: https://help.minecraft.net/hc/en-us/articles/16254801392141
+6. In Aurora, open **Settings → Microsoft sign-in** and paste the ID. Or bake it into your build:
+   ```
+   AURORA_AZURE_CLIENT_ID=your-id cargo tauri build
+   ```
+
+Then click the account button at the bottom of the left rail and choose **Sign in with Microsoft**.
+
+## Customizing the look
+
+Settings → Appearance covers most things. For anything else, use **Custom CSS**. Every color, radius and font is a variable:
+
+```css
+:root {
+  --page: #0d1117;        /* page background */
+  --page-elevated: #121821; /* dialogs, menus */
+  --card: #161d27;        /* cards and panels */
+  --component: #1c2531;   /* buttons, inputs */
+  --border: rgb(255 255 255 / .08);
+  --text: #e6edff;
+  --muted: #7b8194;
+  --radius: 4px;          /* nearly square everything */
+  --font: "Minecraftia", sans-serif;
+}
+
+/* Even bigger Home title */
+.hero h1 { font-size: 72px; }
+
+/* Taller recent cards on Home */
+.recents { height: 260px; }
+
+/* Glass panels over the art */
+.card, .list, .form-section, .result { backdrop-filter: blur(14px); background: rgb(20 26 34 / .6); }
+```
+
+Useful class names: `.navbar`, `.nav-link`, `.hero`, `.recents`, `.recent`, `.card`, `.inst-banner`, `.tile`, `.btn.primary`, `.seg`, `.list-row`, `.console`, `.result`, `.modal`, `.toast`.
+
+## Where things are stored
+
+| OS | Data folder |
+| --- | --- |
+| Windows | `%APPDATA%\Aurora Launcher` |
+| macOS | `~/Library/Application Support/Aurora Launcher` |
+| Linux | `~/.local/share/aurora-launcher` |
+
+Inside: `instances/<id>/minecraft` is each game folder; `versions`, `libraries`, `assets` and `java` are shared between instances. `accounts.json` holds Microsoft refresh tokens (readable only by your user on macOS and Linux), so don't share it.
+
+## Project layout
+
+```
+crates/launcher-core/   Rust library, no Tauri dependency (installs, launches, auth, mrpack, Modrinth)
+  src/install.rs        version JSON, client jar, libraries, natives, assets
+  src/launch.rs         builds the java command line
+  src/auth.rs           Microsoft → Xbox → Minecraft sign-in
+  src/mrpack.rs         .mrpack import
+  src/modrinth.rs       search and install
+  src/client.rs         Aurora Client: bundled mod install, theme sync, curated pack
+src-tauri/              the desktop app: commands the UI calls, events, window
+  resources/client/     bundled Aurora Client jars (filled by the workflow)
+ui/                     the interface (index.html, styles.css, js/)
+client/common/          in-game client code shared by every Minecraft version
+client/modern/          Aurora Client for 26.4 (Fabric, Gradle project)
+client/legacy/          Aurora Client for 1.8.9 (Legacy Fabric, Gradle project)
+```
+
+Run the core's tests with `cargo test -p launcher-core`.
+
+## Renaming it
+
+Change `productName` and `identifier` in `src-tauri/tauri.conf.json`, `LAUNCHER_NAME` and `user_agent()` in `crates/launcher-core/src/lib.rs` (Modrinth asks that the user agent include a way to contact you), and the titles in `ui/index.html`. The data folder name is in `crates/launcher-core/src/paths.rs`.
+
+## Not included yet
+
+- Forge, NeoForge and Quilt (packs that need them show a clear message instead of importing).
+- Aurora Client for other Minecraft versions (each version line needs its own small adapter in `client/`).
+- Armor and effect widgets show text, not item icons.
+- Exporting instances as `.mrpack`.
+- Auto-update for the launcher itself (Tauri's updater plugin can add this).
+
+## License notes
+
+Bundled fonts (Poppins, JetBrains Mono) are under the SIL Open Font License; their licenses are in `ui/fonts/`. Minecraft is a trademark of Mojang; this project isn't affiliated with Mojang, Microsoft or Polyfrost. The look is inspired by OneClient; no OneClient code or artwork is included, and all banner art is generated by Aurora.

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "aurora-client",
+  "version": "${version}",
+  "name": "Aurora Client",
+  "description": "The in-game side of Aurora Launcher for 1.8.9: HUD widgets, keystrokes, CPS, Aurora menus, zoom, fullbright and toggle sprint. Press Right Shift in game.",
+  "authors": ["Aurora Launcher"],
+  "license": "MIT",
+  "icon": "assets/aurora/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.aurora.client.legacy.AuroraClientLegacy"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.8.9",
+    "legacy-fabric-api": "*"
+  }
+}

@@ -1,0 +1,65 @@
+// Hides the extra console window on Windows release builds.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commands;
+mod state;
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(state::AppState::new())
+        .setup(|app| {
+            use tauri::Manager;
+            // Bundled Aurora Client jars ship as app resources.
+            if let Ok(dir) = app.path().resource_dir() {
+                let st = app.state::<state::AppState>();
+                st.client_jars.lock().unwrap().insert(0, dir.join("resources").join("client"));
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_settings,
+            commands::save_settings,
+            commands::set_background,
+            commands::clear_background,
+            commands::background_data_url,
+            commands::system_info,
+            commands::detect_java,
+            commands::open_url,
+            commands::open_folder,
+            commands::list_versions,
+            commands::fabric_loaders,
+            commands::client_info,
+            commands::list_instances,
+            commands::get_instance,
+            commands::create_instance,
+            commands::update_instance,
+            commands::delete_instance,
+            commands::duplicate_instance,
+            commands::set_instance_icon,
+            commands::set_instance_art,
+            commands::list_content,
+            commands::set_content_enabled,
+            commands::delete_content,
+            commands::add_local_content,
+            commands::mrpack_summary,
+            commands::import_mrpack,
+            commands::modrinth_search,
+            commands::modrinth_versions,
+            commands::modrinth_install,
+            commands::modrinth_install_modpack,
+            commands::installed_projects,
+            commands::list_accounts,
+            commands::ms_login_start,
+            commands::ms_login_cancel,
+            commands::add_offline_account,
+            commands::remove_account,
+            commands::set_active_account,
+            commands::get_log,
+            commands::kill_instance,
+            commands::launch_instance,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Aurora Launcher");
+}

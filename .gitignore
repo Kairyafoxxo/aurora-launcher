@@ -1,0 +1,7 @@
+/target
+/src-tauri/gen
+*.part
+client/*/build
+client/*/.gradle
+client/*/run
+src-tauri/resources/client/*.jar

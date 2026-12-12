@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-preset="aurora" data-mode="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aurora Launcher</title>
+  <link rel="icon" href="logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Filled from Settings → Appearance → Custom CSS -->
+  <style id="custom-css"></style>
+</head>
+<body data-route="home">
+  <div class="art"></div>
+  <div class="art-fade"></div>
+  <div class="app">
+    <main class="main" id="main"></main>
+    <header class="navbar" data-tauri-drag-region>
+      <div class="left" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region><img src="logo.png" alt="" />Aurora</div>
+      </div>
+      <nav class="nav-links" aria-label="Main">
+        <button class="nav-link" data-route="home">Home</button>
+        <button class="nav-link" data-route="instances">Instances</button>
+        <button class="nav-link" data-route="browse">Browse</button>
+      </nav>
+      <div class="right" data-tauri-drag-region>
+        <button class="nav-icon" id="account-btn" aria-label="Accounts"><span class="avatar" id="avatar"></span></button>
+        <button class="nav-icon" data-route="settings" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button>
+        <span class="nav-sep"></span>
+        <button class="nav-icon winctl" id="win-min" aria-label="Minimize"></button>
+        <button class="nav-icon winctl" id="win-max" aria-label="Maximize"></button>
+        <button class="nav-icon winctl close" id="win-close" aria-label="Close"></button>
+      </div>
+    </header>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="dropzone" id="dropzone"><div id="dropzone-text">Drop a .mrpack file to import it</div></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

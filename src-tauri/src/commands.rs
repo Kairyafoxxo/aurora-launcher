@@ -1,0 +1,634 @@
+//! Everything the UI can ask the Rust side to do.
+
+use std::path::PathBuf;
+
+use launcher_core::accounts::AccountView;
+use launcher_core::instances::{self, ContentFile, Icon, Instance, Loader};
+use launcher_core::java::{self, FoundJava};
+use launcher_core::launch::{self, LaunchOptions};
+use launcher_core::modrinth::{self, SearchQuery, SearchResult, Version};
+use launcher_core::mrpack::{self, PackSummary};
+use launcher_core::settings::{self, Settings};
+use launcher_core::{auth, client, fabric, install, Error, Result};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_opener::OpenerExt;
+use tokio::io::{AsyncBufReadExt, BufReader};
+
+use crate::state::{reporter, AppState, Running};
+
+type R<T> = std::result::Result<T, Error>;
+
+// ---------- settings & theme ----------
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, AppState>) -> Settings {
+    state.settings()
+}
+
+#[tauri::command]
+pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> R<Settings> {
+    settings::save(&state.paths, &settings)?;
+    *state.settings.lock().unwrap() = settings.clone();
+    Ok(settings)
+}
+
+/// Copies an image into the theme folder and makes it the background.
+#[tauri::command]
+pub fn set_background(state: State<'_, AppState>, path: String) -> R<Settings> {
+    let src = PathBuf::from(&path);
+    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !["png", "jpg", "jpeg", "gif", "webp"].contains(&ext.as_str()) {
+        return Err(Error::other("Backgrounds must be PNG, JPG, GIF or WebP."));
+    }
+    if std::fs::metadata(&src)?.len() > 25 * 1024 * 1024 {
+        return Err(Error::other("Background images must be under 25 MB."));
+    }
+    let dir = state.paths.theme_dir();
+    std::fs::create_dir_all(&dir)?;
+    for e in std::fs::read_dir(&dir)?.flatten() {
+        if e.file_name().to_string_lossy().starts_with("background.") {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    let name = format!("background.{ext}");
+    std::fs::copy(&src, dir.join(&name))?;
+    let mut s = state.settings();
+    s.theme.background = Some(name);
+    save_settings(state, s)
+}
+
+#[tauri::command]
+pub fn clear_background(state: State<'_, AppState>) -> R<Settings> {
+    let mut s = state.settings();
+    s.theme.background = None;
+    save_settings(state, s)
+}
+
+#[tauri::command]
+pub fn background_data_url(state: State<'_, AppState>) -> Option<String> {
+    let name = state.settings().theme.background?;
+    instances::data_url(&state.paths.theme_dir().join(name)).ok()
+}
+
+#[derive(Serialize)]
+pub struct SystemInfo {
+    total_memory_mb: u64,
+    data_dir: String,
+    os: &'static str,
+    version: &'static str,
+}
+
+#[tauri::command]
+pub fn system_info(state: State<'_, AppState>) -> SystemInfo {
+    let total = match sysinfo::System::new() {
+        Ok(mut sys) => {
+            sys.refresh_memory();
+            sys.total_memory() / 1024 / 1024
+        }
+        Err(_) => 8192,
+    };
+    SystemInfo {
+        total_memory_mb: total,
+        data_dir: state.paths.root.display().to_string(),
+        os: launcher_core::rules::os_name(),
+        version: env!("CARGO_PKG_VERSION"),
+    }
+}
+
+#[tauri::command]
+pub fn detect_java(state: State<'_, AppState>) -> Vec<FoundJava> {
+    java::detect_installed(&state.paths)
+}
+
+#[tauri::command]
+pub fn open_url(app: AppHandle, url: String) -> R<()> {
+    if !url.starts_with("https://") {
+        return Err(Error::other("Only https links can be opened."));
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| Error::other(e.to_string()))
+}
+
+/// Opens the data folder, or a folder inside an instance.
+#[tauri::command]
+pub fn open_folder(app: AppHandle, state: State<'_, AppState>, instance: Option<String>, sub: Option<String>) -> R<()> {
+    let mut p = match &instance {
+        Some(id) => instances::game_dir(&state.paths, id),
+        None => state.paths.root.clone(),
+    };
+    if let Some(s) = sub.filter(|s| !s.is_empty()) {
+        p = launcher_core::paths::safe_join(&p, &s)?;
+    }
+    std::fs::create_dir_all(&p)?;
+    app.opener().open_path(p.display().to_string(), None::<&str>).map_err(|e| Error::other(e.to_string()))
+}
+
+// ---------- versions ----------
+
+#[derive(Serialize)]
+pub struct VersionEntry {
+    id: String,
+    kind: String,
+    release_time: String,
+}
+
+#[tauri::command]
+pub async fn list_versions(state: State<'_, AppState>, snapshots: bool) -> R<Vec<VersionEntry>> {
+    let m = install::manifest(&state.paths, &state.http).await?;
+    Ok(m.versions
+        .into_iter()
+        .filter(|v| v.kind == "release" || (snapshots && v.kind == "snapshot"))
+        .map(|v| VersionEntry { id: v.id, kind: v.kind, release_time: v.release_time })
+        .collect())
+}
+
+fn flavor(name: &str) -> fabric::Flavor {
+    if name == "legacyfabric" { fabric::Flavor::LegacyFabric } else { fabric::Flavor::Fabric }
+}
+
+#[tauri::command]
+pub async fn fabric_loaders(state: State<'_, AppState>, mc: String, flavor_name: Option<String>) -> R<Vec<fabric::LoaderVersion>> {
+    fabric::loader_versions(&state.http, flavor(flavor_name.as_deref().unwrap_or("fabric")), &mc).await
+}
+
+#[derive(Serialize)]
+pub struct ClientInfo {
+    categories: &'static [client::Category],
+    default_categories: Vec<String>,
+    /// Whether this launcher build has the mod jars for each build.
+    modern_bundled: bool,
+    legacy_bundled: bool,
+}
+
+/// What the UI needs to offer Aurora Client in instances.
+#[tauri::command]
+pub fn client_info(state: State<'_, AppState>) -> ClientInfo {
+    let dirs = state.client_jars.lock().unwrap().clone();
+    ClientInfo {
+        categories: client::CATEGORIES,
+        default_categories: client::default_categories(),
+        modern_bundled: client::bundled_jar(&dirs, client::ClientBuild::Modern).is_some(),
+        legacy_bundled: client::bundled_jar(&dirs, client::ClientBuild::Legacy).is_some(),
+    }
+}
+
+// ---------- instances ----------
+
+#[derive(Serialize)]
+pub struct InstanceView {
+    #[serde(flatten)]
+    instance: Instance,
+    icon_url: Option<String>,
+    art_url: Option<String>,
+    running: bool,
+}
+
+fn view(state: &AppState, i: Instance) -> InstanceView {
+    InstanceView {
+        icon_url: instances::icon_data_url(&state.paths, &i),
+        art_url: instances::art_data_url(&state.paths, &i),
+        running: state.is_running(&i.id),
+        instance: i,
+    }
+}
+
+#[tauri::command]
+pub fn list_instances(state: State<'_, AppState>) -> R<Vec<InstanceView>> {
+    Ok(instances::list(&state.paths)?.into_iter().map(|i| view(&state, i)).collect())
+}
+
+#[tauri::command]
+pub fn get_instance(state: State<'_, AppState>, id: String) -> R<InstanceView> {
+    Ok(view(&state, instances::get(&state.paths, &id)?))
+}
+
+#[tauri::command]
+pub async fn create_instance(
+    state: State<'_, AppState>,
+    name: String,
+    mc_version: String,
+    loader: String,
+    loader_version: Option<String>,
+    group: Option<String>,
+    icon: Option<String>,
+    aurora_client: Option<bool>,
+    pack_categories: Option<Vec<String>>,
+) -> R<InstanceView> {
+    let loader = match loader.as_str() {
+        "fabric" | "legacyfabric" => {
+            let fl = flavor(&loader);
+            let v = match loader_version.filter(|v| !v.is_empty()) {
+                Some(v) => v,
+                None => fabric::latest_loader(&state.http, fl, &mc_version).await?,
+            };
+            if fl == fabric::Flavor::LegacyFabric { Loader::LegacyFabric { version: v } } else { Loader::Fabric { version: v } }
+        }
+        _ => Loader::Vanilla,
+    };
+    let icon = Icon::Preset { name: icon.unwrap_or_else(|| "grass".into()) };
+    let mut i = instances::create(&state.paths, &name, &mc_version, loader, group, icon)?;
+    if client::build_for(&i.mc_version, &i.loader).is_some() {
+        i.aurora_client = aurora_client.unwrap_or(true);
+        i.pack_categories = pack_categories.unwrap_or_else(client::default_categories);
+        instances::save(&state.paths, &i)?;
+    }
+    Ok(view(&state, i))
+}
+
+/// Saves edits from the instance settings page. The id can't change.
+#[tauri::command]
+pub fn update_instance(state: State<'_, AppState>, instance: Instance) -> R<InstanceView> {
+    let current = instances::get(&state.paths, &instance.id)?;
+    let mut next = instance;
+    next.created = current.created;
+    next.play_time_secs = current.play_time_secs;
+    next.last_played = current.last_played;
+    next.art = current.art;
+    if next.name.trim().is_empty() {
+        next.name = current.name;
+    }
+    instances::save(&state.paths, &next)?;
+    Ok(view(&state, next))
+}
+
+#[tauri::command]
+pub fn delete_instance(state: State<'_, AppState>, id: String) -> R<()> {
+    if state.is_running(&id) {
+        return Err(Error::other("Stop the game before deleting this instance."));
+    }
+    instances::delete(&state.paths, &id)
+}
+
+#[tauri::command]
+pub fn duplicate_instance(state: State<'_, AppState>, id: String) -> R<InstanceView> {
+    Ok(view(&state, instances::duplicate(&state.paths, &id)?))
+}
+
+#[tauri::command]
+pub fn set_instance_icon(state: State<'_, AppState>, id: String, path: String) -> R<InstanceView> {
+    Ok(view(&state, instances::set_custom_icon(&state.paths, &id, &PathBuf::from(path))?))
+}
+
+/// Sets the instance's banner art from an image file, or clears it when `path` is null.
+#[tauri::command]
+pub fn set_instance_art(state: State<'_, AppState>, id: String, path: Option<String>) -> R<InstanceView> {
+    let p = path.map(PathBuf::from);
+    Ok(view(&state, instances::set_art(&state.paths, &id, p.as_deref())?))
+}
+
+#[tauri::command]
+pub fn list_content(state: State<'_, AppState>, id: String, kind: String) -> R<Vec<ContentFile>> {
+    instances::list_content(&state.paths, &id, &kind)
+}
+
+#[tauri::command]
+pub fn set_content_enabled(state: State<'_, AppState>, id: String, kind: String, file: String, enabled: bool) -> R<String> {
+    instances::set_content_enabled(&state.paths, &id, &kind, &file, enabled)
+}
+
+#[tauri::command]
+pub fn delete_content(state: State<'_, AppState>, id: String, kind: String, file: String) -> R<()> {
+    instances::delete_content(&state.paths, &id, &kind, &file)
+}
+
+/// Copies files the player picked or dropped into mods/resourcepacks/shaderpacks.
+#[tauri::command]
+pub fn add_local_content(state: State<'_, AppState>, id: String, kind: String, files: Vec<String>) -> R<usize> {
+    let dir = instances::content_dir(&state.paths, &id, &kind)?;
+    std::fs::create_dir_all(&dir)?;
+    let mut n = 0;
+    for f in files {
+        let src = PathBuf::from(&f);
+        if let Some(name) = src.file_name() {
+            if src.is_file() {
+                std::fs::copy(&src, dir.join(name))?;
+                n += 1;
+            }
+        }
+    }
+    Ok(n)
+}
+
+// ---------- modpacks ----------
+
+#[tauri::command]
+pub fn mrpack_summary(path: String) -> R<PackSummary> {
+    mrpack::summarize(&PathBuf::from(path))
+}
+
+#[tauri::command]
+pub async fn import_mrpack(app: AppHandle, state: State<'_, AppState>, path: String, name: Option<String>, group: Option<String>) -> R<InstanceView> {
+    let rep = reporter(&app, format!("import:{path}"));
+    let i = mrpack::import(&state.paths, &state.http, &PathBuf::from(&path), name, group, state.concurrency(), &rep).await;
+    if let Err(e) = &i {
+        rep.finish(&format!("Import failed: {e}"));
+    }
+    Ok(view(&state, i?))
+}
+
+// ---------- Modrinth ----------
+
+#[tauri::command]
+pub async fn modrinth_search(state: State<'_, AppState>, query: SearchQuery) -> R<SearchResult> {
+    modrinth::search(&state.http, &query).await
+}
+
+/// Versions of a project, filtered to what fits the instance (if one is given).
+#[tauri::command]
+pub async fn modrinth_versions(state: State<'_, AppState>, project_id: String, instance: Option<String>, project_type: String) -> R<Vec<Version>> {
+    match instance {
+        Some(id) => {
+            let i = instances::get(&state.paths, &id)?;
+            let loaders: Vec<&str> = if project_type == "mod" { i.loader.modrinth_name().into_iter().collect() } else { vec![] };
+            modrinth::versions(&state.http, &project_id, &loaders, &[&i.mc_version]).await
+        }
+        None => {
+            let loaders: Vec<&str> = if project_type == "mod" || project_type == "modpack" { vec!["fabric"] } else { vec![] };
+            modrinth::versions(&state.http, &project_id, &loaders, &[]).await
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn modrinth_install(app: AppHandle, state: State<'_, AppState>, instance: String, project_id: String, version_id: Option<String>) -> R<Vec<String>> {
+    let i = instances::get(&state.paths, &instance)?;
+    let rep = reporter(&app, format!("install:{project_id}"));
+    let r = modrinth::install_into(&state.paths, &state.http, &i, &project_id, version_id.as_deref(), &rep).await;
+    if let Err(e) = &r {
+        rep.finish(&format!("Install failed: {e}"));
+    }
+    r
+}
+
+#[tauri::command]
+pub async fn modrinth_install_modpack(app: AppHandle, state: State<'_, AppState>, project_id: String, version_id: Option<String>, group: Option<String>) -> R<InstanceView> {
+    let rep = reporter(&app, format!("pack:{project_id}"));
+    let r = modrinth::install_modpack(&state.paths, &state.http, &project_id, version_id.as_deref(), group, state.concurrency(), &rep).await;
+    if let Err(e) = &r {
+        rep.finish(&format!("Install failed: {e}"));
+    }
+    Ok(view(&state, r?))
+}
+
+/// Project ids installed in an instance through Aurora.
+#[tauri::command]
+pub fn installed_projects(state: State<'_, AppState>, instance: String) -> Vec<String> {
+    modrinth::load_index(&state.paths, &instance).items.into_iter().map(|i| i.project_id).collect()
+}
+
+// ---------- accounts ----------
+
+#[tauri::command]
+pub async fn list_accounts(state: State<'_, AppState>) -> R<Vec<AccountView>> {
+    Ok(state.accounts.lock().await.views())
+}
+
+#[derive(Serialize, Clone)]
+struct LoginFinished {
+    ok: bool,
+    username: Option<String>,
+    error: Option<String>,
+}
+
+/// Starts Microsoft sign-in. Returns the code to show; the result arrives as a `login-finished` event.
+#[tauri::command]
+pub async fn ms_login_start(app: AppHandle, state: State<'_, AppState>) -> R<auth::DeviceCode> {
+    let client_id = state.settings().launcher.azure_client_id;
+    let dc = auth::start_device_code(&state.http, &client_id).await?;
+    let dc2 = dc.clone();
+    let app2 = app.clone();
+    let handle = tokio::spawn(async move {
+        let st = app2.state::<AppState>();
+        let result = auth::poll_device_code(&st.http, &client_id, &dc2).await;
+        let payload = match result {
+            Ok(login) => {
+                let name = login.username.clone();
+                let mut acc = st.accounts.lock().await;
+                acc.upsert_microsoft(login);
+                match acc.save(&st.paths) {
+                    Ok(()) => LoginFinished { ok: true, username: Some(name), error: None },
+                    Err(e) => LoginFinished { ok: false, username: None, error: Some(e.to_string()) },
+                }
+            }
+            Err(e) => LoginFinished { ok: false, username: None, error: Some(e.to_string()) },
+        };
+        let _ = app2.emit("login-finished", payload);
+    });
+    if let Some(old) = state.login_task.lock().unwrap().replace(handle.abort_handle()) {
+        old.abort();
+    }
+    Ok(dc)
+}
+
+#[tauri::command]
+pub fn ms_login_cancel(state: State<'_, AppState>) {
+    if let Some(h) = state.login_task.lock().unwrap().take() {
+        h.abort();
+    }
+}
+
+#[tauri::command]
+pub async fn add_offline_account(state: State<'_, AppState>, name: String) -> R<Vec<AccountView>> {
+    let mut acc = state.accounts.lock().await;
+    acc.add_offline(name.trim())?;
+    acc.save(&state.paths)?;
+    Ok(acc.views())
+}
+
+#[tauri::command]
+pub async fn remove_account(state: State<'_, AppState>, uuid: String) -> R<Vec<AccountView>> {
+    let mut acc = state.accounts.lock().await;
+    acc.remove(&uuid);
+    acc.save(&state.paths)?;
+    Ok(acc.views())
+}
+
+#[tauri::command]
+pub async fn set_active_account(state: State<'_, AppState>, uuid: String) -> R<Vec<AccountView>> {
+    let mut acc = state.accounts.lock().await;
+    acc.set_active(&uuid)?;
+    acc.save(&state.paths)?;
+    Ok(acc.views())
+}
+
+// ---------- launching ----------
+
+#[derive(Serialize, Clone)]
+struct LogLine<'a> {
+    id: &'a str,
+    line: String,
+}
+
+#[derive(Serialize, Clone)]
+struct GameEvent {
+    id: String,
+    code: Option<i32>,
+}
+
+#[tauri::command]
+pub fn get_log(state: State<'_, AppState>, id: String) -> Vec<String> {
+    state.logs.lock().unwrap().get(&id).map(|b| b.iter().cloned().collect()).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn kill_instance(state: State<'_, AppState>, id: String) {
+    if let Some(r) = state.running.lock().unwrap().get_mut(&id) {
+        if let Some(tx) = r.kill.take() {
+            let _ = tx.send(());
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: String) -> R<()> {
+    if state.is_running(&id) {
+        return Err(Error::other("This instance is already running."));
+    }
+    let settings = state.settings();
+    let mut inst = instances::get(&state.paths, &id)?;
+    let game_dir = instances::game_dir(&state.paths, &id);
+    let rep = reporter(&app, format!("launch:{id}"));
+
+    let result: Result<()> = async {
+        // Credentials first, so a sign-in problem shows before a long download.
+        let auth = {
+            let mut acc = state.accounts.lock().await;
+            acc.launch_auth(&state.paths, &state.http, &settings.launcher.azure_client_id).await?
+        };
+
+        let prepared = install::prepare(
+            &state.paths,
+            &state.http,
+            &inst.mc_version,
+            inst.loader.fabric(),
+            &game_dir,
+            state.concurrency(),
+            &rep,
+        )
+        .await?;
+
+        // Aurora Client: bundled mod, theme for in-game menus, curated pack.
+        let mut client_notes = vec![];
+        if inst.aurora_client {
+            let dirs = state.client_jars.lock().unwrap().clone();
+            let theme = client::ThemeSync {
+                accent: settings.theme.accent.clone(),
+                mode: settings.theme.mode.clone(),
+                preset: settings.theme.preset.clone(),
+            };
+            client_notes = client::prepare(&state.paths, &state.http, &inst, &dirs, &theme, &rep).await?;
+        }
+
+        let java_override = inst.settings.java_path.clone().or(settings.java.java_path.clone()).filter(|p| !p.trim().is_empty());
+        let java = match java_override {
+            Some(p) => PathBuf::from(p),
+            None => {
+                java::ensure_runtime(&state.paths, &state.http, &prepared.java_component, prepared.java_major, state.concurrency(), &rep).await?
+            }
+        };
+
+        let jvm = inst.settings.jvm_args.clone().unwrap_or(settings.java.jvm_args.clone());
+        let opts = LaunchOptions {
+            java,
+            min_memory_mb: inst.settings.min_memory_mb.unwrap_or(settings.java.min_memory_mb),
+            max_memory_mb: inst.settings.max_memory_mb.unwrap_or(settings.java.max_memory_mb),
+            extra_jvm_args: launch::split_args(&jvm),
+            extra_game_args: launch::split_args(inst.settings.game_args.as_deref().unwrap_or("")),
+            width: inst.settings.width,
+            height: inst.settings.height,
+            fullscreen: inst.settings.fullscreen,
+            game_dir: game_dir.clone(),
+            auth: auth.clone(),
+        };
+        let (java, args) = launch::build_args(&state.paths, &prepared, &opts);
+
+        state.logs.lock().unwrap().insert(id.clone(), Default::default());
+        let header = format!("[Aurora] {} {}", java.display(), launch::redact(&args, &auth.access_token).join(" "));
+        state.push_log(&id, header);
+        for note in client_notes {
+            state.push_log(&id, format!("[Aurora] {note}"));
+        }
+
+        rep.report("Starting Minecraft", 1, 1);
+        let mut child = launch::spawn(&java, &args, &game_dir)?;
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        state.running.lock().unwrap().insert(id.clone(), Running { kill: Some(tx) });
+
+        inst.last_played = Some(instances::now());
+        instances::save(&state.paths, &inst)?;
+        let _ = app.emit("game-started", GameEvent { id: id.clone(), code: None });
+
+        // Stream stdout and stderr to the UI.
+        let token = auth.access_token.clone();
+        for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn tokio::io::AsyncRead + Unpin + Send>),
+                       child.stderr.take().map(|s| Box::new(s) as Box<dyn tokio::io::AsyncRead + Unpin + Send>)]
+            .into_iter()
+            .flatten()
+        {
+            let app = app.clone();
+            let id = id.clone();
+            let token = token.clone();
+            tokio::spawn(async move {
+                let mut lines = BufReader::new(stream).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    let line = if token.len() > 4 { line.replace(&token, "<hidden>") } else { line };
+                    app.state::<AppState>().push_log(&id, line.clone());
+                    let _ = app.emit("game-log", LogLine { id: &id, line });
+                }
+            });
+        }
+
+        // Wait for exit (or a Stop click) in the background.
+        let app2 = app.clone();
+        let id2 = id.clone();
+        let started = std::time::Instant::now();
+        tokio::spawn(async move {
+            let status = tokio::select! {
+                s = child.wait() => s,
+                _ = rx => { let _ = child.kill().await; child.wait().await }
+            };
+            let st = app2.state::<AppState>();
+            st.running.lock().unwrap().remove(&id2);
+            if let Ok(mut i) = instances::get(&st.paths, &id2) {
+                i.play_time_secs += started.elapsed().as_secs();
+                let _ = instances::save(&st.paths, &i);
+            }
+            let code = status.ok().and_then(|s| s.code());
+            st.push_log(&id2, format!("[Aurora] Game closed (exit code {})", code.map(|c| c.to_string()).unwrap_or("?".into())));
+            let _ = app2.emit("game-exit", GameEvent { id: id2, code });
+
+            let after = st.settings().launcher.after_launch;
+            if let Some(w) = app2.get_webview_window("main") {
+                if after == "close" && st.running.lock().unwrap().is_empty() {
+                    app2.exit(0);
+                } else if after != "keep" {
+                    let _ = w.show();
+                    let _ = w.unminimize();
+                }
+            }
+        });
+
+        match settings.launcher.after_launch.as_str() {
+            "minimize" => {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.minimize();
+                }
+            }
+            "close" => {
+                // Hide now; quit when the game closes (keeps the log pipe open).
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+    .await;
+
+    match &result {
+        Ok(()) => rep.finish("Minecraft started"),
+        Err(e) => rep.finish(&format!("Launch failed: {e}")),
+    }
+    result
+}

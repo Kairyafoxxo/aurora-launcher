@@ -1,0 +1,136 @@
+package dev.aurora.client.common;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A tiny immediate-mode UI: draw controls each frame, and they remember where they are
+ * so clicks can be routed back. Styled like Aurora Launcher (flat, dark, accent color).
+ */
+public final class Ui {
+	private static final class Hit {
+		final int x1, y1, x2, y2;
+		final Runnable action;
+
+		Hit(int x1, int y1, int x2, int y2, Runnable action) {
+			this.x1 = x1;
+			this.y1 = y1;
+			this.x2 = x2;
+			this.y2 = y2;
+			this.action = action;
+		}
+	}
+
+	private final List<Hit> hits = new ArrayList<Hit>();
+	public Canvas c;
+	public int mouseX, mouseY;
+	public int accent = Colors.DEFAULT_ACCENT;
+	/** Controls outside this vertical range can't be clicked (for scrolling areas). */
+	public int clipTop = Integer.MIN_VALUE, clipBottom = Integer.MAX_VALUE;
+
+	public void begin(Canvas c, int mouseX, int mouseY, int accent) {
+		this.c = c;
+		this.mouseX = mouseX;
+		this.mouseY = mouseY;
+		this.accent = accent;
+		hits.clear();
+		clipTop = Integer.MIN_VALUE;
+		clipBottom = Integer.MAX_VALUE;
+	}
+
+	public boolean hovered(int x, int y, int w, int h) {
+		return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+	}
+
+	/** Returns true if a control handled the click. */
+	public boolean click(double mx, double my) {
+		for (int i = hits.size() - 1; i >= 0; i--) {
+			Hit h = hits.get(i);
+			if (mx >= h.x1 && mx < h.x2 && my >= h.y1 && my < h.y2) {
+				h.action.run();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public void region(int x, int y, int w, int h, Runnable action) {
+		int y1 = Math.max(y, clipTop), y2 = Math.min(y + h, clipBottom);
+		if (y2 > y1) hits.add(new Hit(x, y1, x + w, y2, action));
+	}
+
+	// ---------- controls ----------
+
+	public static final int PRIMARY = 0, SECONDARY = 1, GHOST = 2, ON_ART = 3;
+
+	public void button(String label, int x, int y, int w, int h, int style, Runnable action) {
+		boolean hov = hovered(x, y, w, h);
+		int bg, fg = Colors.WHITE;
+		switch (style) {
+			case PRIMARY: bg = hov ? Colors.mix(accent, 0xFF000000, 0.13f) : accent; break;
+			case GHOST: bg = hov ? 0x22FFFFFF : 0x00000000; fg = hov ? Colors.WHITE : Colors.TEXT; break;
+			case ON_ART: bg = hov ? 0x40FFFFFF : 0x26FFFFFF; break;
+			default: bg = hov ? 0xFF222C35 : Colors.CARD; fg = Colors.TEXT; break;
+		}
+		c.fill(x, y, x + w, y + h, bg);
+		if (style == SECONDARY || style == ON_ART) c.outline(x, y, x + w, y + h, hov ? 0x40FFFFFF : 0x22FFFFFF);
+		c.textCentered(label, x + w / 2, y + (h - c.fontHeight()) / 2 + 1, fg, false);
+		region(x, y, w, h, action);
+	}
+
+	/** A switch control; returns its width. */
+	public int toggle(boolean on, int x, int y, Runnable action) {
+		int w = 22, h = 12;
+		c.fill(x, y, x + w, y + h, on ? accent : 0xFF3A4450);
+		int kx = on ? x + w - 10 : x + 2;
+		c.fill(kx, y + 2, kx + 8, y + h - 2, Colors.WHITE);
+		region(x - 2, y - 2, w + 4, h + 4, action);
+		return w;
+	}
+
+	/** A settings row: title (and optional hint) on the left, a switch on the right. */
+	public int toggleRow(String title, String hint, boolean on, int x, int y, int w, Runnable action) {
+		int rowH = hint == null ? 20 : 28;
+		boolean hov = hovered(x, y, w, rowH);
+		if (hov) c.fill(x - 4, y, x + w + 4, y + rowH, 0x10FFFFFF);
+		c.text(title, x, y + 4, Colors.WHITE, false);
+		if (hint != null) {
+			c.pushScale(0.75f);
+			c.text(hint, Math.round(x / 0.75f), Math.round((y + 15) / 0.75f), Colors.MUTED, false);
+			c.popScale();
+		}
+		toggle(on, x + w - 22, y + 4, action);
+		region(x, y, w - 26, rowH, action);
+		return rowH;
+	}
+
+	public void panel(int x, int y, int w, int h) {
+		c.fill(x, y, x + w, y + h, 0xF2151C22);
+		c.outline(x, y, x + w, y + h, 0x1FFFFFFF);
+	}
+
+	/** Pill tabs; returns nothing, calls onPick with the index clicked. */
+	public void tabs(String[] labels, int selected, int x, int y, final IntAction onPick) {
+		int tx = x;
+		for (int i = 0; i < labels.length; i++) {
+			int w = c.textWidth(labels[i]) + 16;
+			boolean sel = i == selected;
+			boolean hov = hovered(tx, y, w, 18);
+			if (sel) c.fill(tx, y, tx + w, y + 18, 0xFF222C35);
+			else if (hov) c.fill(tx, y, tx + w, y + 18, 0x14FFFFFF);
+			if (sel) c.fill(tx + 4, y + 16, tx + w - 4, y + 18, accent);
+			c.text(labels[i], tx + 8, y + 5, sel ? Colors.WHITE : Colors.MUTED, false);
+			final int idx = i;
+			region(tx, y, w, 18, new Runnable() {
+				public void run() {
+					onPick.run(idx);
+				}
+			});
+			tx += w + 4;
+		}
+	}
+
+	public interface IntAction {
+		void run(int value);
+	}
+}

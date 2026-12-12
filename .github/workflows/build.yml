@@ -1,0 +1,106 @@
+name: Build Aurora Launcher
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # In-game client for Minecraft 26.4 (Fabric). 26.x needs Java 25.
+  client-modern:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        working-directory: client/modern
+        run: ./gradlew build --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurora-client-modern
+          path: |
+            client/modern/build/libs/*.jar
+            !client/modern/build/libs/*-sources.jar
+
+  # In-game client for Minecraft 1.8.9 (Legacy Fabric).
+  client-legacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        working-directory: client/legacy
+        run: ./gradlew build --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurora-client-legacy
+          path: |
+            client/legacy/build/libs/*.jar
+            !client/legacy/build/libs/*-sources.jar
+            !client/legacy/build/libs/*-dev.jar
+
+  # The launcher, with both client builds bundled inside.
+  launcher:
+    needs: [client-modern, client-legacy]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: macos-latest
+            args: --target universal-apple-darwin
+          - os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the Aurora Client jars
+        uses: actions/download-artifact@v4
+        with:
+          pattern: aurora-client-*
+          path: src-tauri/resources/client
+          merge-multiple: true
+
+      - name: Linux dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test launcher core
+        run: cargo test -p launcher-core
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build
+        env:
+          # Optional: add a repository secret named AURORA_AZURE_CLIENT_ID to bake in your Azure app ID.
+          AURORA_AZURE_CLIENT_ID: ${{ secrets.AURORA_AZURE_CLIENT_ID }}
+        run: cargo tauri build ${{ matrix.args }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurora-launcher-${{ matrix.os }}
+          path: |
+            target/release/bundle/**/*.msi
+            target/release/bundle/**/*.exe
+            target/release/bundle/**/*.deb
+            target/release/bundle/**/*.AppImage
+            target/release/bundle/**/*.rpm
+            target/universal-apple-darwin/release/bundle/**/*.dmg
+          if-no-files-found: ignore

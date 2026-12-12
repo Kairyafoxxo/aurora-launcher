@@ -1,0 +1,41 @@
+package dev.aurora.client.modern;
+
+import dev.aurora.client.common.TitleUi;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
+
+/** Aurora's title screen; "Classic menu" goes back to the vanilla one. */
+final class AuroraTitleScreen extends AuroraScreen {
+	private final TitleUi ui = new TitleUi();
+	private final String version;
+
+	AuroraTitleScreen(String version) {
+		super("Aurora", null);
+		this.version = version;
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor g) {
+		// TitleUi draws its own background art.
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		ui.render(canvas(g), this.width, this.height, g.mouseX(), g.mouseY(), version);
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (event.button() == 0 && ui.click(event.x(), event.y())) return true;
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean shouldCloseOnEsc() {
+		return false;
+	}
+
+	@Override
+	public void onClose() {
+	}
+}
