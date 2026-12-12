@@ -17,7 +17,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 
 use crate::state::{reporter, AppState, Running};
 
-type R<T> = std::result::Result<T, Error>;
+pub type R<T> = std::result::Result<T, Error>;
 
 // ---------- settings & theme ----------
 
@@ -76,11 +76,11 @@ pub struct SystemInfo {
     total_memory_mb: u64,
     data_dir: String,
     os: &'static str,
-    version: &'static str,
+    version: String,
 }
 
 #[tauri::command]
-pub fn system_info(state: State<'_, AppState>) -> SystemInfo {
+pub fn system_info(app: AppHandle, state: State<'_, AppState>) -> SystemInfo {
     let total = match sysinfo::System::new() {
         Ok(mut sys) => {
             sys.refresh_memory();
@@ -92,7 +92,7 @@ pub fn system_info(state: State<'_, AppState>) -> SystemInfo {
         total_memory_mb: total,
         data_dir: state.paths.root.display().to_string(),
         os: launcher_core::rules::os_name(),
-        version: env!("CARGO_PKG_VERSION"),
+        version: app.package_info().version.to_string(),
     }
 }
 

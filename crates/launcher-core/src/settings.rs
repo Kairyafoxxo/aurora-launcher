@@ -84,6 +84,8 @@ pub struct LauncherOptions {
     pub after_launch: String,
     pub concurrent_downloads: usize,
     pub show_snapshots: bool,
+    /// Look for a new launcher version when the launcher opens.
+    pub check_updates: bool,
 }
 
 impl Default for LauncherOptions {
@@ -93,6 +95,7 @@ impl Default for LauncherOptions {
             after_launch: "keep".into(),
             concurrent_downloads: 16,
             show_snapshots: false,
+            check_updates: true,
         }
     }
 }

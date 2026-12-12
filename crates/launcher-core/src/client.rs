@@ -116,24 +116,117 @@ pub fn pack_slugs(build: ClientBuild, categories: &[String]) -> Vec<&'static str
     out
 }
 
-/// Finds the bundled mod jar for a build in any of `dirs`.
+/// The GitHub repository whose releases carry launcher and Aurora Client updates.
+pub const RELEASES_REPO: &str = match option_env!("AURORA_RELEASES_REPO") {
+    Some(r) => r,
+    None => "Kairyafoxxo/aurora-launcher",
+};
+
+/// How often the launcher asks GitHub for a newer Aurora Client mod.
+const CLIENT_UPDATE_EVERY_SECS: u64 = 3600;
+
+/// Version numbers from a jar named like `aurora-client-modern-1.0.12.jar`.
+pub fn jar_version(name: &str, prefix: &str) -> Option<Vec<u64>> {
+    let rest = name.strip_prefix(prefix)?.strip_prefix('-')?.strip_suffix(".jar")?;
+    rest.split('.').map(|p| p.parse().ok()).collect()
+}
+
+fn version_text(v: &[u64]) -> String {
+    v.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".")
+}
+
+/// The newest copy of the mod for a build across `dirs` (bundled with the launcher or
+/// downloaded by the updater).
 pub fn bundled_jar(dirs: &[PathBuf], build: ClientBuild) -> Option<PathBuf> {
+    let mut best: Option<(Vec<u64>, PathBuf)> = None;
     for d in dirs {
         let Ok(rd) = std::fs::read_dir(d) else { continue };
-        let mut found: Vec<PathBuf> = rd
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                n.starts_with(build.file_prefix()) && n.ends_with(".jar") && !n.ends_with("-sources.jar")
-            })
-            .collect();
-        found.sort();
-        if let Some(p) = found.pop() {
-            return Some(p);
+        for e in rd.flatten() {
+            let p = e.path();
+            let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            let Some(v) = jar_version(n, build.file_prefix()) else { continue };
+            if best.as_ref().map_or(true, |(bv, _)| v > *bv) {
+                best = Some((v, p));
+            }
         }
     }
-    None
+    best.map(|(_, p)| p)
+}
+
+#[derive(Deserialize)]
+struct GhRelease {
+    assets: Vec<GhAsset>,
+}
+
+#[derive(Deserialize)]
+struct GhAsset {
+    name: String,
+    browser_download_url: String,
+    size: u64,
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+/// Downloads a newer Aurora Client mod from the latest GitHub release into `dest_dir`,
+/// at most once an hour. Returns the new version when it updated.
+pub async fn update_client_jar(
+    client: &reqwest::Client,
+    dirs: &[PathBuf],
+    dest_dir: &Path,
+    build: ClientBuild,
+) -> Result<Option<String>> {
+    let prefix = build.file_prefix();
+    let stamp = dest_dir.join(format!(".{prefix}-checked"));
+    let last: u64 = std::fs::read_to_string(&stamp).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+    if instances::now().saturating_sub(last) < CLIENT_UPDATE_EVERY_SECS {
+        return Ok(None);
+    }
+    std::fs::create_dir_all(dest_dir)?;
+    let _ = std::fs::write(&stamp, instances::now().to_string());
+
+    let current = bundled_jar(dirs, build)
+        .and_then(|p| jar_version(p.file_name()?.to_str()?, prefix))
+        .unwrap_or_default();
+    let release: GhRelease =
+        crate::http::get_json(client, &format!("https://api.github.com/repos/{RELEASES_REPO}/releases/latest")).await?;
+    let Some((version, asset)) = release
+        .assets
+        .iter()
+        .filter_map(|a| jar_version(&a.name, prefix).map(|v| (v, a)))
+        .max_by(|a, b| a.0.cmp(&b.0))
+    else {
+        return Ok(None);
+    };
+    if version <= current {
+        return Ok(None);
+    }
+    let allowed = format!("https://github.com/{RELEASES_REPO}/releases/download/");
+    if !asset.browser_download_url.starts_with(&allowed) || asset.name.contains('/') || asset.name.contains('\\') {
+        return Err(Error::other("The Aurora Client update came from an unexpected address."));
+    }
+    let bytes = client.get(&asset.browser_download_url).send().await?.error_for_status()?.bytes().await?;
+    if bytes.len() as u64 != asset.size {
+        return Err(Error::other("The Aurora Client update download was incomplete."));
+    }
+    if let Some(want) = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")) {
+        use sha2::{Digest, Sha256};
+        let got = format!("{:x}", Sha256::digest(&bytes));
+        if !got.eq_ignore_ascii_case(want) {
+            return Err(Error::other("The Aurora Client update failed its checksum."));
+        }
+    }
+    let dest = dest_dir.join(&asset.name);
+    let tmp = dest_dir.join(format!("{}.part", asset.name));
+    std::fs::write(&tmp, &bytes)?;
+    std::fs::rename(&tmp, &dest)?;
+    // Older downloads of the same build aren't needed any more.
+    for e in std::fs::read_dir(dest_dir)?.flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        if n != asset.name && jar_version(&n, prefix).is_some() {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    Ok(Some(version_text(&version)))
 }
 
 /// Theme values the in-game client reads from config/aurora-client/theme.json.
@@ -268,6 +361,14 @@ pub async fn prepare(
     };
     let game_dir = instances::game_dir(paths, &inst.id);
 
+    // A newer Aurora Client may be out before the next launcher update.
+    rep.report("Checking for Aurora Client updates", 0, 1);
+    match update_client_jar(client, jar_dirs, &paths.root.join("client-jars"), build).await {
+        Ok(Some(v)) => notes.push(format!("Updated Aurora Client to {v}.")),
+        Ok(None) => {}
+        Err(e) => notes.push(format!("Couldn't check for Aurora Client updates ({e}). Using the installed version.")),
+    }
+
     match bundled_jar(jar_dirs, build) {
         Some(jar) => install_mod(&game_dir, &jar)?,
         None => notes.push(format!(
@@ -315,6 +416,25 @@ fn loader_name(l: &Loader) -> &'static str {
 #[cfg(test)]
 mod cape_tests {
     use super::*;
+
+    #[test]
+    fn jar_versions() {
+        let p = "aurora-client-modern";
+        assert_eq!(jar_version("aurora-client-modern-1.0.12.jar", p), Some(vec![1, 0, 12]));
+        assert_eq!(jar_version("aurora-client-modern-1.0.12-sources.jar", p), None);
+        assert_eq!(jar_version("aurora-client-legacy-1.0.12.jar", p), None);
+        assert!(jar_version("aurora-client-modern-1.0.10.jar", p) > jar_version("aurora-client-modern-1.0.9.jar", p));
+
+        let dir = std::env::temp_dir().join(format!("aurora-jars-{}", std::process::id()));
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::write(a.join("aurora-client-modern-1.0.9.jar"), b"x").unwrap();
+        std::fs::write(b.join("aurora-client-modern-1.0.10.jar"), b"x").unwrap();
+        let best = bundled_jar(&[a, b], ClientBuild::Modern).unwrap();
+        assert!(best.ends_with("aurora-client-modern-1.0.10.jar"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     fn png(w: u32, h: u32) -> Vec<u8> {
         let mut b = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];

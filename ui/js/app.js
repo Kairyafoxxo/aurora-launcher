@@ -10,6 +10,7 @@ import "./home.js";
 import "./instances.js";
 import "./browse.js";
 import "./settings.js";
+import { checkForUpdate } from "./updater.js";
 
 function chrome() {
   document.querySelectorAll("[data-icon]").forEach((el) => el.replaceWith(svg(I[el.dataset.icon])));
@@ -86,6 +87,9 @@ async function main() {
   });
 
   go("home");
+
+  // Look for a new launcher version a few seconds after start-up, so it doesn't slow opening.
+  if (S.settings.launcher.check_updates) setTimeout(() => checkForUpdate(false), 4000);
 }
 
 main().catch((e) => {

@@ -34,7 +34,14 @@ A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust an
 
 The UI is plain HTML, CSS and JavaScript in `ui/`, with no Node build step. Edit and reload.
 
-**Don't want to set up a build machine?** Push to `main` on GitHub. The workflow (`.github/workflows/build.yml`) builds both Aurora Client mods and the Windows, macOS and Linux installers, then publishes them as a new GitHub Release (tagged `v<version>-build.<number>`, with notes listing the changes). The newest one is always under **Releases → Latest**. To change the version number, edit `version` in `src-tauri/tauri.conf.json`.
+## Updates
+
+- **The launcher** checks GitHub Releases when it opens and shows a card when a new version is out. **Update and restart** downloads it, checks its signature and installs it. You can also check from **Settings → About**, or turn the check off under **Settings → Launcher**. Close Minecraft first.
+- **Aurora Client** checks for a newer mod (at most once an hour) right before you launch an instance that uses it, and installs it automatically. If GitHub can't be reached, the installed version is used.
+
+Both read from this repository's releases, so the repository has to be public. Launcher updates are signed: the workflow needs a repository secret named `TAURI_SIGNING_PRIVATE_KEY` holding the private updater key (the matching public key is in `src-tauri/tauri.conf.json`). Without it, builds still work but installed launchers can't update themselves from them. Keep a backup of the private key: if it's lost, existing installs can't verify new updates.
+
+**Don't want to set up a build machine?** Push to `main` on GitHub. The workflow (`.github/workflows/build.yml`) builds both Aurora Client mods and the Windows, macOS and Linux installers, then publishes them as a new GitHub Release, with notes listing the changes. Each build is versioned from its run number: the launcher as `0.1.<number>` (tag `v0.1.<number>`) and Aurora Client as `1.0.<number>`. The newest one is always under **Releases → Latest**.
 
 ## Aurora Client (in game)
 

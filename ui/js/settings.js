@@ -4,6 +4,7 @@ import { call, h, svg, toast, toastError, dialog, switchEl } from "./lib.js";
 import { I } from "./icons.js";
 import { S, register } from "./store.js";
 import { applyTheme, ACCENTS, PRESETS } from "./theme.js";
+import { checkForUpdate } from "./updater.js";
 
 let saveTimer = null;
 function persist() {
@@ -207,6 +208,8 @@ register("settings", (main) => {
     return [
       h("section.form-section", h("h2", "Launcher"),
         setting("When a game starts", null, seg([["keep", "Stay open"], ["minimize", "Minimize"], ["close", "Hide until it closes"]], l.after_launch, (v) => { l.after_launch = v; persist(); })),
+        setting("Check for updates", "Look for a new launcher version when it opens. Aurora Client updates itself before each launch either way.",
+          switchEl(l.check_updates, (v) => { l.check_updates = v; persist(); }, "Check for updates")),
         setting("Show snapshots", "Include snapshot versions when creating instances.", switchEl(l.show_snapshots, (v) => { l.show_snapshots = v; persist(); }, "Show snapshots")),
         setting("Parallel downloads", "Lower this on slow or unstable connections.", slider(l.concurrent_downloads, 1, 32, 1, (v) => { l.concurrent_downloads = v; persist(); }, (v) => String(v)))),
     ];
@@ -218,7 +221,13 @@ register("settings", (main) => {
         h("div.row", h("img", { src: "logo.png", alt: "", style: { width: "56px", height: "56px", borderRadius: "14px" } }),
           h("div", h("h2", "Aurora Launcher"), h("p.muted", `Version ${S.sys?.version || ""}`))),
         h("p.muted.small", `Data folder: ${S.sys?.data_dir || ""}`),
-        h("div.row", h("button.btn", { onclick: () => call("open_folder", {}).catch(toastError) }, svg(I.folder), "Open data folder"))),
+        h("div.row",
+          h("button.btn", { onclick: async (e) => {
+            const b = e.currentTarget; b.disabled = true; b.lastChild.textContent = "Checking…";
+            await checkForUpdate(true);
+            b.disabled = false; b.lastChild.textContent = "Check for updates";
+          } }, svg(I.download), h("span", "Check for updates")),
+          h("button.btn", { onclick: () => call("open_folder", {}).catch(toastError) }, svg(I.folder), "Open data folder"))),
     ];
   }
 

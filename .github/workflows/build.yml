@@ -5,6 +5,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Every build gets its own version so the launcher and Aurora Client updaters can tell them apart:
+# launcher 0.1.<run number>, Aurora Client 1.0.<run number>.
+env:
+  LAUNCHER_VERSION: 0.1.${{ github.run_number }}
+  CLIENT_VERSION: 1.0.${{ github.run_number }}
+
 jobs:
   # In-game client for Minecraft 26.4 (Fabric). 26.x needs Java 25.
   client-modern:
@@ -18,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build
         working-directory: client/modern
-        run: ./gradlew build --stacktrace
+        run: ./gradlew build --stacktrace -Pmod_version=$CLIENT_VERSION
       - uses: actions/upload-artifact@v4
         with:
           name: aurora-client-modern
@@ -38,7 +44,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build
         working-directory: client/legacy
-        run: ./gradlew build --stacktrace
+        run: ./gradlew build --stacktrace -Pmod_version=$CLIENT_VERSION
       - uses: actions/upload-artifact@v4
         with:
           name: aurora-client-legacy
@@ -88,10 +94,19 @@ jobs:
         run: cargo install tauri-cli --version "^2" --locked
 
       - name: Build
+        shell: bash
         env:
           # Optional: add a repository secret named AURORA_AZURE_CLIENT_ID to bake in your Azure app ID.
           AURORA_AZURE_CLIENT_ID: ${{ secrets.AURORA_AZURE_CLIENT_ID }}
-        run: cargo tauri build ${{ matrix.args }}
+          # Signs launcher updates. Without the TAURI_SIGNING_PRIVATE_KEY secret the build still works,
+          # but installed launchers can't update themselves from it.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then UPDATER=true; else UPDATER=false; echo "::warning::TAURI_SIGNING_PRIVATE_KEY isn't set, so this build can't be installed by the launcher updater."; fi
+          echo "{\"version\": \"$LAUNCHER_VERSION\", \"bundle\": {\"createUpdaterArtifacts\": $UPDATER}}" > ci-config.json
+          cat ci-config.json
+          cargo tauri build ${{ matrix.args }} --config ci-config.json
 
       - uses: actions/upload-artifact@v4
         with:
@@ -102,7 +117,10 @@ jobs:
             target/release/bundle/**/*.deb
             target/release/bundle/**/*.AppImage
             target/release/bundle/**/*.rpm
+            target/release/bundle/**/*.sig
             target/universal-apple-darwin/release/bundle/**/*.dmg
+            target/universal-apple-darwin/release/bundle/**/*.app.tar.gz
+            target/universal-apple-darwin/release/bundle/**/*.sig
           if-no-files-found: ignore
 
   # Publish every successful build of main as a GitHub Release.
@@ -118,9 +136,8 @@ jobs:
       - name: Work out the version
         id: ver
         run: |
-          VERSION=$(python3 -c "import json; print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=v$VERSION-build.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "version=$LAUNCHER_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$LAUNCHER_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Get everything that was built
         uses: actions/download-artifact@v4
@@ -130,18 +147,29 @@ jobs:
       - name: Collect release files
         run: |
           mkdir -p release
-          find dist -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name 'Aurora*.AppImage' -o -name '*.rpm' -o -name 'aurora-client-*.jar' \) -exec cp {} release/ \;
+          find dist -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name 'Aurora*.AppImage' -o -name '*.rpm' \
+            -o -name '*.app.tar.gz' -o -name '*.sig' -o -name 'aurora-client-*.jar' \) -not -name 'linuxdeploy*' -exec cp {} release/ \;
+          # GitHub turns spaces in asset names into dots; do it here so latest.json matches.
+          for f in release/*\ *; do if [ -e "$f" ]; then mv "$f" "${f// /.}"; fi; done
           ls -la release
+
+      - name: Write the launcher update manifest
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: python3 .github/scripts/latest_json.py release "$LAUNCHER_VERSION" "https://github.com/$REPO/releases/download/$TAG"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Aurora Launcher ${{ steps.ver.outputs.version }} (build ${{ github.run_number }})
+          name: Aurora Launcher ${{ steps.ver.outputs.version }}
           generate_release_notes: true
           make_latest: true
           body: |
             Installers for Windows (`.msi` or `-setup.exe`), macOS (`.dmg`) and Linux (`.deb`, `.AppImage`, `.rpm`).
-            The Aurora Client mod is already inside the launcher; the `aurora-client-*.jar` files are here for manual installs.
-          files: release/*
+            Already have Aurora Launcher? It updates itself: look for the update card, or Settings → About → Check for updates.
+            The Aurora Client mod is inside the launcher and updates before each launch; the `aurora-client-*.jar` files are here for manual installs.
+          files: |
+            release/*

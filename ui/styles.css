@@ -402,6 +402,16 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
 
 /* ---------- progress + toasts ---------- */
 
+/* ---------- launcher update card ---------- */
+
+.update-card { position: fixed; left: 20px; bottom: 20px; z-index: 60; width: 340px; padding: 14px; border-radius: var(--radius); background: var(--page-elevated); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); box-shadow: 0 12px 36px rgba(0,0,0,.4); display: grid; gap: 12px; font-size: 13.5px; }
+.update-head { display: flex; gap: 12px; align-items: center; }
+.update-head > div { display: grid; gap: 2px; }
+.update-icon { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.update-icon svg { width: 18px; height: 18px; }
+.update-card .row { flex-wrap: wrap; }
+.release-notes { white-space: pre-wrap; line-height: 1.55; font-size: 13.5px; max-height: 55vh; overflow: auto; user-select: text; }
+
 .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: grid; gap: 10px; width: 340px; }
 .toast { padding: 12px 14px; border-radius: var(--radius); background: var(--page-elevated); border: 1px solid var(--border); box-shadow: 0 12px 36px rgba(0,0,0,.4); display: grid; gap: 8px; user-select: text; font-size: 13.5px; }
 .toast.error { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }

@@ -3,11 +3,13 @@
 
 mod commands;
 mod state;
+mod updater;
 
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state::AppState::new())
         .setup(|app| {
             use tauri::Manager;
@@ -61,6 +63,8 @@ fn main() {
             commands::get_log,
             commands::kill_instance,
             commands::launch_instance,
+            updater::check_launcher_update,
+            updater::install_launcher_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Aurora Launcher");

@@ -40,5 +40,16 @@
     "resources": [
       "resources/client/*"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ2ODUyMjZFQzE2RDBBRDYKUldUV0NtM0JiaUtGUnQ3MHlxN0F5clFwU1JMbGZHbzkvY2l1WTBuMXRiWS9JYzM2d01qdTBtVjMK",
+      "endpoints": [
+        "https://github.com/Kairyafoxxo/aurora-launcher/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
