@@ -13,34 +13,23 @@ jobs:
       - name: Fetch Minecraft
         working-directory: client/modern
         run: ./gradlew compileJava -q || true
-      - name: Print widget API
+      - name: List GUI textures
         run: |
-          J=$(find ~/.gradle/caches -name 'minecraft-merged-deobf-26.4.jar' | head -1)
-          for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.components.AbstractWidget \
-                   net.minecraft.client.gui.components.AbstractButton net.minecraft.client.gui.components.Button \
-                   net.minecraft.client.gui.components.AbstractSliderButton net.minecraft.client.gui.components.EditBox \
-                   net.minecraft.client.gui.components.AbstractSelectionList net.minecraft.client.gui.components.AbstractScrollArea \
-                   net.minecraft.client.gui.components.ObjectSelectionList net.minecraft.client.gui.components.CycleButton \
-                   net.minecraft.client.gui.components.StringWidget \
-                   net.minecraft.client.gui.screens.options.OptionsScreen net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen \
-                   net.minecraft.client.gui.screens.worldselection.SelectWorldScreen net.minecraft.client.gui.screens.worldselection.WorldSelectionList \
-                   net.minecraft.client.gui.screens.multiplayer.ServerSelectionList net.minecraft.client.gui.layouts.HeaderAndFooterLayout \
-                   net.minecraft.client.gui.GuiGraphicsExtractor; do
-            echo "===== $c"; javap -cp "$J" -p "$c" 2>&1 | grep -v '^Compiled' | grep -v 'lambda\$' ; done
-          echo "===== CODE AbstractButton"
-          javap -cp "$J" -p -c net.minecraft.client.gui.components.AbstractButton | grep -E "^  [a-z].*\(|invoke|getstatic" | head -70
-          echo "===== CODE Button"
-          javap -cp "$J" -p -c net.minecraft.client.gui.components.Button | grep -E "^  [a-z].*\(|invoke|getstatic" | head -60
-          echo "===== CODE AbstractSliderButton"
-          javap -cp "$J" -p -c net.minecraft.client.gui.components.AbstractSliderButton | grep -E "^  [a-z].*\(|invoke|getstatic" | head -70
-          echo "===== CODE EditBox"
-          javap -cp "$J" -p -c net.minecraft.client.gui.components.EditBox | grep -E "^  [a-z].*\(|invoke.*(blit|Sprite|fill|extract)|getstatic.*(SPRITE|TEXTURE)" | head -40
-          echo "===== CODE AbstractSelectionList"
-          javap -cp "$J" -p -c net.minecraft.client.gui.components.AbstractSelectionList | grep -E "^  [a-z].*\(|invoke.*(blit|Sprite|fill|Background|Separator|extract|Selection|Outline)|getstatic.*(SPRITE|TEXTURE|BACKGROUND|SEPARATOR)" | head -70
-          echo "===== CODE AbstractScrollArea"
-          javap -cp "$J" -p -c net.minecraft.client.gui.components.AbstractScrollArea | grep -E "^  [a-z].*\(|invoke.*(blit|Sprite|fill|extract)|getstatic.*(SPRITE|TEXTURE)" | head -40
-          echo "===== CODE Screen"
-          javap -cp "$J" -p -c net.minecraft.client.gui.screens.Screen | grep -E "^  [a-z].*\(|invoke.*(Background|Panorama|blur|Blur|Menu|Transparent|Separator)|getstatic.*(TEXTURE|SPRITE|BACKGROUND|PANORAMA|SEPARATOR)" | head -70
-          echo "===== CODE HeaderAndFooter/OptionsScreen"
-          javap -cp "$J" -p -c net.minecraft.client.gui.screens.options.OptionsScreen | grep -E "^  [a-z].*\(|invoke" | head -50
-          echo "===== DONE"
+          for J in $(find ~/.gradle/caches -name '*.jar' -path '*minecraft*' -size +10M); do
+            if unzip -l "$J" | grep -q 'assets/minecraft/textures/gui'; then
+              echo "JAR $J"
+              unzip -l "$J" | grep -oE 'assets/minecraft/textures/gui/(sprites/widget/[^ ]+|[a-z_]+\.png(\.mcmeta)?)' | sort -u
+              unzip -p "$J" assets/minecraft/textures/gui/sprites/widget/button.png.mcmeta
+              unzip -p "$J" assets/minecraft/textures/gui/sprites/widget/text_field.png.mcmeta
+              unzip -p "$J" assets/minecraft/textures/gui/sprites/widget/slider.png.mcmeta
+              unzip -p "$J" assets/minecraft/textures/gui/sprites/widget/slider_handle.png.mcmeta
+              unzip -p "$J" assets/minecraft/textures/gui/sprites/widget/scroller.png.mcmeta
+              for f in button slider slider_handle text_field scroller scroller_background; do
+                unzip -p "$J" assets/minecraft/textures/gui/sprites/widget/$f.png > /tmp/$f.png && python3 -c "import struct;d=open('/tmp/$f.png','rb').read();print('$f',struct.unpack('>II',d[16:24]))"
+              done
+              for f in menu_background menu_list_background header_separator footer_separator inworld_menu_background; do
+                unzip -p "$J" assets/minecraft/textures/gui/$f.png > /tmp/$f.png && python3 -c "import struct;d=open('/tmp/$f.png','rb').read();print('$f',struct.unpack('>II',d[16:24]))"
+              done
+              break
+            fi
+          done
