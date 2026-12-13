@@ -21,7 +21,10 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Component;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.InteractionResult;
@@ -48,6 +51,12 @@ public final class AuroraClientMod implements ClientModInitializer {
 		ModernState state = new ModernState();
 		core.host = new ModernHost(state);
 		core.state = state;
+
+		// "Aurora Style": Aurora's look for vanilla buttons, sliders, text boxes and lists. It's a
+		// built-in resource pack (on by default) so it can be turned off under Resource Packs.
+		FabricLoader.getInstance().getModContainer("aurora-client").ifPresent(container ->
+				ResourceLoader.registerBuiltinPack(Identifier.fromNamespaceAndPath("aurora", "aurora_style"), container,
+						Component.literal("Aurora Style"), PackActivationType.DEFAULT_ENABLED));
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("aurora", "main"));
 		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.settings", InputConstants.KEY_RSHIFT, category));

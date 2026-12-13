@@ -10,7 +10,8 @@
     "GameRendererMixin",
     "HudMixin",
     "PlayerInfoMixin",
-    "ScreenEffectRendererMixin"
+    "ScreenEffectRendererMixin",
+    "ScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -7,4 +7,9 @@ public final class Sprites {
 
 	private Sprites() {
 	}
+	/** Per-menu scenes (26.4): an eclipse, a server constellation, a solar system, a home world. */
+	public static final String SCENE_OPTIONS = "scene_options";
+	public static final String SCENE_MULTIPLAYER = "scene_multiplayer";
+	public static final String SCENE_MODS = "scene_mods";
+	public static final String SCENE_WORLDS = "scene_worlds";
 }

@@ -5,7 +5,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /** Base for Aurora's screens: remembers where to go back to. */
-abstract class AuroraScreen extends Screen {
+public abstract class AuroraScreen extends Screen {
 	final Screen parent;
 
 	AuroraScreen(String title, Screen parent) {

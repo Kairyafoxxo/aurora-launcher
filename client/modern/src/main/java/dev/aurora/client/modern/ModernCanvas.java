@@ -8,13 +8,18 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /** Shared UI drawing on Minecraft 26.4's GUI renderer. */
-final class ModernCanvas implements Canvas {
+public final class ModernCanvas implements Canvas {
 	private final GuiGraphicsExtractor g;
 	private final Font font;
 
 	ModernCanvas(GuiGraphicsExtractor g, Font font) {
 		this.g = g;
 		this.font = font;
+	}
+
+	/** A canvas for any screen's graphics, with the game font. */
+	public static ModernCanvas of(GuiGraphicsExtractor g) {
+		return new ModernCanvas(g, net.minecraft.client.Minecraft.getInstance().font);
 	}
 
 	@Override

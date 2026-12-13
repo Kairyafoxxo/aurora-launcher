@@ -85,18 +85,35 @@ public final class TitleUi {
 	 * bottom-right (kept at its own proportions), and shade on the left for the text.
 	 */
 	public static void paintSky(Canvas c, int sw, int sh, int mouseX, int mouseY, int accent) {
+		paintScene(c, sw, sh, mouseX, mouseY, accent, Sprites.TITLE_BACKGROUND);
+		c.gradientH(0, 0, Math.max(1, sw / 2), sh, 0x9904050A, 0x0004050A);
+		c.gradientV(0, sh * 3 / 4, sw, sh, 0x0004050A, 0x8004050A);
+	}
+
+	/**
+	 * The void, the moving starfield, then a 16:9 scene image (transparent sky) covering the
+	 * screen without stretching, anchored bottom-right.
+	 */
+	public static void paintScene(Canvas c, int sw, int sh, int mouseX, int mouseY, int accent, String scene) {
 		c.fill(0, 0, sw, sh, Colors.PAGE);
 		AuroraCore core = AuroraCore.get();
 		if (core != null) core.stars.draw(c, sw, sh, mouseX, mouseY, accent);
-		// The image is 16:9; cover the screen without stretching, anchored bottom-right.
 		int pw = sw, ph = sw * 9 / 16;
 		if (ph < sh) {
 			ph = sh;
 			pw = sh * 16 / 9;
 		}
-		c.sprite(Sprites.TITLE_BACKGROUND, sw - pw, sh - ph, pw, ph);
-		c.gradientH(0, 0, Math.max(1, sw / 2), sh, 0x9904050A, 0x0004050A);
-		c.gradientV(0, sh * 3 / 4, sw, sh, 0x0004050A, 0x8004050A);
+		c.sprite(scene, sw - pw, sh - ph, pw, ph);
+	}
+
+	/** Which scene a vanilla or modded menu gets, by its class name. */
+	public static String sceneFor(String screenClass) {
+		if (screenClass.startsWith("net.minecraft.client.gui.screens.options.")) return Sprites.SCENE_OPTIONS;
+		if (screenClass.startsWith("net.minecraft.client.gui.screens.multiplayer.")
+				|| screenClass.startsWith("net.minecraft.client.gui.screens.ConnectScreen")) return Sprites.SCENE_MULTIPLAYER;
+		if (screenClass.startsWith("net.minecraft.client.gui.screens.worldselection.")) return Sprites.SCENE_WORLDS;
+		if (screenClass.startsWith("com.terraformersmc.modmenu.")) return Sprites.SCENE_MODS;
+		return Sprites.TITLE_BACKGROUND;
 	}
 
 	public boolean click(double mx, double my) {
