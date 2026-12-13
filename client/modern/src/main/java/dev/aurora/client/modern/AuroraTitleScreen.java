@@ -1,5 +1,6 @@
 package dev.aurora.client.modern;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.aurora.client.common.TitleUi;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -26,7 +27,7 @@ final class AuroraTitleScreen extends AuroraScreen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0 && ui.click(event.x(), event.y())) return true;
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && ui.click(event.x(), event.y())) return true;
 		return super.mouseClicked(event, doubleClick);
 	}
 

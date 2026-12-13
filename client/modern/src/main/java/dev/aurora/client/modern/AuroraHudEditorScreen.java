@@ -1,5 +1,6 @@
 package dev.aurora.client.modern;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.aurora.client.common.HudEditorUi;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -27,7 +28,7 @@ final class AuroraHudEditorScreen extends AuroraScreen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		return ui.mouseDown(event.x(), event.y(), event.button()) || super.mouseClicked(event, doubleClick);
+		return ui.mouseDown(event.x(), event.y(), commonButton(event.button())) || super.mouseClicked(event, doubleClick);
 	}
 
 	@Override
@@ -51,5 +52,12 @@ final class AuroraHudEditorScreen extends AuroraScreen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	/** Aurora's shared UI numbers buttons 0 = left, 1 = right; 26.4's input numbers them differently. */
+	static int commonButton(int button) {
+		if (button == InputConstants.MOUSE_BUTTON_LEFT) return 0;
+		if (button == InputConstants.MOUSE_BUTTON_RIGHT) return 1;
+		return -1;
 	}
 }
