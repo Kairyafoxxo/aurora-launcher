@@ -76,4 +76,10 @@ final class ModernHost implements Host {
 	}
 
 	@Override public void quit() { mc().stop(); }
+
+	@Override
+	public void sendChat(String message) {
+		var player = Minecraft.getInstance().player;
+		if (player != null) player.connection.sendChat(message);
+	}
 }

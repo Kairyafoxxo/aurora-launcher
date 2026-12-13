@@ -7,7 +7,17 @@ import java.util.Locale;
 
 /** Draws the HUD widgets. Shared by every Minecraft version. */
 public final class Hud {
-	public static final List<String> ORDER = Arrays.asList("fps", "coords", "sprint", "cps", "keystrokes", "armor", "effects", "compass", "minimap");
+	/** General-purpose widgets, in settings order. */
+	public static final List<String> GENERAL = Arrays.asList("fps", "coords", "sprint", "armor", "effects", "compass", "minimap",
+			"ping", "memory", "biome", "clock", "worldtime", "speed", "server", "session");
+	/** PvP widgets, in settings order. */
+	public static final List<String> PVP = Arrays.asList("keystrokes", "cps", "combo", "reach", "target", "held", "arrows", "potions");
+	public static final List<String> ORDER = new ArrayList<String>();
+
+	static {
+		ORDER.addAll(GENERAL);
+		ORDER.addAll(PVP);
+	}
 
 	public static String title(String id) {
 		if ("fps".equals(id)) return "FPS";
@@ -19,6 +29,20 @@ public final class Hud {
 		if ("effects".equals(id)) return "Potion effects";
 		if ("compass".equals(id)) return "Compass and waypoints";
 		if ("minimap".equals(id)) return "Minimap";
+		if ("ping".equals(id)) return "Ping";
+		if ("memory".equals(id)) return "Memory use";
+		if ("biome".equals(id)) return "Biome";
+		if ("clock".equals(id)) return "Clock";
+		if ("worldtime".equals(id)) return "World time and day";
+		if ("speed".equals(id)) return "Speed";
+		if ("server".equals(id)) return "Server address";
+		if ("session".equals(id)) return "Session time";
+		if ("combo".equals(id)) return "Combo counter";
+		if ("reach".equals(id)) return "Reach";
+		if ("target".equals(id)) return "Target";
+		if ("held".equals(id)) return "Held item count";
+		if ("arrows".equals(id)) return "Arrow count";
+		if ("potions".equals(id)) return "Potion count";
 		return id;
 	}
 
@@ -98,7 +122,151 @@ public final class Hud {
 		if ("effects".equals(id)) return effects(f, c, x, y);
 		if ("compass".equals(id)) return compass(f, c, x, y);
 		if ("minimap".equals(id)) return minimap(f, c, x, y);
+		if ("ping".equals(id)) return ping(f, c, x, y);
+		if ("memory".equals(id)) return memory(f, c, x, y);
+		if ("biome".equals(id)) return biome(f, c, x, y);
+		if ("clock".equals(id)) return lines(f, c, x, y, new String[][] {{"Time ", clock(f.cfg.clock24h)}});
+		if ("worldtime".equals(id)) return worldTime(f, c, x, y);
+		if ("speed".equals(id)) return speed(f, c, x, y);
+		if ("server".equals(id)) return server(f, c, x, y);
+		if ("session".equals(id)) return session(f, c, x, y);
+		if ("combo".equals(id)) return combo(f, c, x, y);
+		if ("reach".equals(id)) return reach(f, c, x, y);
+		if ("target".equals(id)) return target(f, c, x, y);
+		if ("held".equals(id)) return itemCount(f, c, x, y, f.s.inWorld() ? f.s.held() : null, "Blocks", 64);
+		if ("arrows".equals(id)) return itemCount(f, c, x, y, f.s.inWorld() ? f.s.arrows() : null, "Arrows", 32);
+		if ("potions".equals(id)) return itemCount(f, c, x, y, f.s.inWorld() ? f.s.potions() : null, "Potions", 6);
 		return null;
+	}
+
+	// ---------- general info ----------
+
+	private static int[] ping(Frame f, Canvas c, int x, int y) {
+		int p = f.s.inWorld() ? f.s.ping() : -1;
+		if (p < 0 && !f.editing) return null;
+		if (p < 0) p = 42;
+		return lines(f, c, x, y, new String[][] {{"Ping ", p + " ms"}});
+	}
+
+	private static int[] memory(Frame f, Canvas c, int x, int y) {
+		Runtime rt = Runtime.getRuntime();
+		long used = rt.totalMemory() - rt.freeMemory(), max = rt.maxMemory();
+		int pct = max > 0 ? (int) (used * 100 / max) : 0;
+		return lines(f, c, x, y, new String[][] {{"RAM ", String.format(Locale.ROOT, "%d%%  %d/%d MB", pct, used >> 20, max >> 20)}});
+	}
+
+	private static int[] biome(Frame f, Canvas c, int x, int y) {
+		String b = f.s.inWorld() ? f.s.biome() : null;
+		if (b == null && !f.editing) return null;
+		return lines(f, c, x, y, new String[][] {{"Biome ", b != null ? b : "Plains"}});
+	}
+
+	public static String clock(boolean twentyFourHour) {
+		return new java.text.SimpleDateFormat(twentyFourHour ? "HH:mm" : "h:mm a", Locale.ROOT).format(new java.util.Date());
+	}
+
+	private static int[] worldTime(Frame f, Canvas c, int x, int y) {
+		long t = f.s.inWorld() ? f.s.dayTime() : -1;
+		if (t < 0 && !f.editing) return null;
+		if (t < 0) t = 30000;
+		long day = t / 24000 + 1;
+		long inDay = t % 24000;
+		// Tick 0 is 6:00 in the morning.
+		int minutes = (int) (((inDay + 6000) % 24000) * 60 / 1000);
+		String time = String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);
+		return lines(f, c, x, y, new String[][] {{"Day ", day + "  " + time}});
+	}
+
+	private static int[] speed(Frame f, Canvas c, int x, int y) {
+		AuroraCore core = AuroraCore.get();
+		double v = core != null ? core.speed() : 0;
+		if (f.editing && v == 0) v = 5.6;
+		return lines(f, c, x, y, new String[][] {{"Speed ", String.format(Locale.ROOT, "%.2f m/s", v)}});
+	}
+
+	private static int[] server(Frame f, Canvas c, int x, int y) {
+		if (!f.s.inWorld() && !f.editing) return null;
+		String a = f.s.inWorld() ? f.s.serverAddress() : "play.example.net";
+		return lines(f, c, x, y, new String[][] {{"", a != null ? a : "Singleplayer"}});
+	}
+
+	private static int[] session(Frame f, Canvas c, int x, int y) {
+		AuroraCore core = AuroraCore.get();
+		long ms = core != null ? core.sessionMillis() : 0;
+		if (ms == 0 && !f.editing) return null;
+		if (ms == 0) ms = 1234000;
+		long s = ms / 1000;
+		String text = s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)
+				: String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
+		return lines(f, c, x, y, new String[][] {{"Session ", text}});
+	}
+
+	// ---------- PvP ----------
+
+	private static int[] combo(Frame f, Canvas c, int x, int y) {
+		AuroraCore core = AuroraCore.get();
+		int n = core != null ? core.combat.combo() : 0;
+		if (n < 2 && !f.editing) return null;
+		if (n < 2) n = 4;
+		return lines(f, c, x, y, new String[][] {{"Combo ", String.valueOf(n)}});
+	}
+
+	private static int[] reach(Frame f, Canvas c, int x, int y) {
+		AuroraCore core = AuroraCore.get();
+		double r = core != null ? core.combat.reach() : -1;
+		if (r < 0 && !f.editing) return null;
+		if (r < 0) r = 2.87;
+		return lines(f, c, x, y, new String[][] {{"Reach ", String.format(Locale.ROOT, "%.2f", r)}});
+	}
+
+	private static int[] target(Frame f, Canvas c, int x, int y) {
+		GameState.Target t = f.s.inWorld() ? f.s.target() : null;
+		if (t == null) {
+			if (!f.editing) return null;
+			t = new GameState.Target("Steve", 13f, 20f, 3.1);
+		}
+		int left = f.cfg.hudAccentBar ? PAD + 2 : PAD;
+		String hp = String.format(Locale.ROOT, "%.1f / %.0f", t.health, t.maxHealth);
+		String dist = String.format(Locale.ROOT, "%.1fm", t.distance);
+		int w = Math.max(110, Math.max(c.textWidth(t.name) + c.textWidth(dist) + 10, c.textWidth(hp)));
+		int lh = c.fontHeight() + 2;
+		int bw = w + left + PAD, bh = PAD * 2 + lh * 2 + 6;
+		panel(f, c, x, y, bw, bh);
+		int ty = y + PAD;
+		c.text(t.name, x + left, ty, Colors.WHITE, f.cfg.hudTextShadow);
+		c.text(dist, x + bw - PAD - c.textWidth(dist), ty, Colors.MUTED, f.cfg.hudTextShadow);
+		ty += lh + 1;
+		float frac = t.maxHealth > 0 ? Math.max(0f, Math.min(1f, t.health / t.maxHealth)) : 0f;
+		int barW = bw - left - PAD;
+		c.fill(x + left, ty, x + left + barW, ty + 4, 0x40FFFFFF);
+		c.fill(x + left, ty, x + left + Math.round(barW * frac), ty + 4, Colors.durability(frac));
+		ty += 7;
+		c.text(hp, x + left, ty, Colors.TEXT, f.cfg.hudTextShadow);
+		return new int[] {bw, bh};
+	}
+
+	private static int[] itemCount(Frame f, Canvas c, int x, int y, GameState.ItemCount item, String sample, int sampleCount) {
+		if (item == null || (item.count == 0 && item.stack == null)) {
+			if (!f.editing) return null;
+			item = new GameState.ItemCount(null, sample, sampleCount);
+		}
+		String n = String.valueOf(item.count);
+		int left = f.cfg.hudAccentBar ? PAD + 2 : PAD;
+		boolean icon = item.stack != null;
+		int w = (icon ? 18 : c.textWidth(item.name) + 6) + c.textWidth(n);
+		int bw = w + left + PAD, bh = icon ? 16 + PAD * 2 - 2 : c.fontHeight() + PAD * 2;
+		panel(f, c, x, y, bw, bh);
+		int tx = x + left;
+		int ty = y + (bh - c.fontHeight()) / 2 + 1;
+		if (icon) {
+			c.item(item.stack, tx, y + PAD - 1);
+			tx += 18;
+		} else {
+			c.text(item.name, tx, ty, Colors.mix(f.accent, Colors.WHITE, 0.55f), f.cfg.hudTextShadow);
+			tx += c.textWidth(item.name) + 6;
+		}
+		c.text(n, tx, ty, item.count == 0 ? 0xFFEF4444 : Colors.WHITE, f.cfg.hudTextShadow);
+		return new int[] {bw, bh};
 	}
 
 	private static void panel(Frame f, Canvas c, int x, int y, int w, int h) {

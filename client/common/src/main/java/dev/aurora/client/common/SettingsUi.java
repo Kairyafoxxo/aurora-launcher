@@ -2,7 +2,7 @@ package dev.aurora.client.common;
 
 /** The Right Shift menu. */
 public final class SettingsUi {
-	private static final String[] TABS = {"HUD", "Features", "Chat", "Crosshair", "Waypoints", "Cape", "Theme"};
+	private static final String[] TABS = {"HUD", "Features", "PvP", "Visuals", "Chat", "Crosshair", "Waypoints", "Cape", "Theme"};
 	private static int tab;
 	private final Ui ui = new Ui();
 	private int scroll;
@@ -18,18 +18,18 @@ public final class SettingsUi {
 		ui.begin(c, mouseX, mouseY, core.accent());
 
 		c.fill(0, 0, sw, sh, 0x8C05080C);
-		int w = Math.min(440, sw - 24), h = Math.min(300, sh - 24);
+		int w = Math.min(480, sw - 24), h = Math.min(310, sh - 24);
 		int x = (sw - w) / 2, y = (sh - h) / 2;
 		ui.panel(x, y, w, h);
 
 		// Header and tabs
 		c.sprite(Sprites.LOGO, x + 12, y + 10, 12, 12);
 		c.text(AuroraCore.NAME, x + 30, y + 12, Colors.WHITE, false);
-		String keys = "C zoom   V sprint   B waypoint";
+		String keys = "C zoom   V sprint   G sneak   B waypoint   Alt freelook";
 		c.pushScale(0.75f);
 		c.text(keys, Math.round((x + w - 12) / 0.75f) - c.textWidth(keys), Math.round((y + 13) / 0.75f), Colors.MUTED, false);
 		c.popScale();
-		ui.tabs(TABS, tab, x + 10, y + 28, new Ui.IntAction() {
+		ui.tabs(TABS, tab, x + 10, y + 28, w - 20, new Ui.IntAction() {
 			public void run(int v) {
 				tab = v;
 				scroll = 0;
@@ -48,10 +48,12 @@ public final class SettingsUi {
 		switch (tab) {
 			case 0: cy = hudTab(body, cfg, cx, cy, cw); break;
 			case 1: cy = featuresTab(body, core, cfg, cx, cy, cw); break;
-			case 2: cy = chatTab(cfg, cx, cy, cw); break;
-			case 3: cy = crosshairTab(body, core, cfg, cx, cy, cw); break;
-			case 4: cy = waypointsTab(body, core, cfg, cx, cy, cw); break;
-			case 5: cy = capeTab(body, core, cfg, cx, cy, cw); break;
+			case 2: cy = pvpTab(body, core, cfg, cx, cy, cw); break;
+			case 3: cy = visualsTab(body, core, cfg, cx, cy, cw); break;
+			case 4: cy = chatTab(cfg, cx, cy, cw); break;
+			case 5: cy = crosshairTab(body, core, cfg, cx, cy, cw); break;
+			case 6: cy = waypointsTab(body, core, cfg, cx, cy, cw); break;
+			case 7: cy = capeTab(body, core, cfg, cx, cy, cw); break;
 			default: cy = themeTab(body, core, cfg, cx, cy, cw); break;
 		}
 		int contentH = cy + scroll - (y + 56);
@@ -78,14 +80,16 @@ public final class SettingsUi {
 	// ---------- tabs ----------
 
 	private int hudTab(Canvas body, final AuroraConfig cfg, int cx, int cy, int cw) {
-		for (final String id : Hud.ORDER) {
-			final AuroraConfig.Widget wdg = cfg.widget(id);
-			cy += ui.toggleRow(Hud.title(id), null, wdg.enabled, cx, cy, cw, save(new Runnable() {
-				public void run() {
-					wdg.enabled = !wdg.enabled;
-				}
-			})) + 2;
-		}
+		cy = section(body, "General", cx, cy);
+		cy = widgetGrid(cfg, Hud.GENERAL, cx, cy, cw);
+		cy = section(body, "PvP", cx, cy + 4);
+		cy = widgetGrid(cfg, Hud.PVP, cx, cy, cw);
+		cy += 6;
+		cy += ui.toggleRow("24-hour clock", null, cfg.clock24h, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.clock24h = !cfg.clock24h;
+			}
+		})) + 2;
 		cy = stepper(body, "Minimap zoom", cfg.minimapZoom + " block" + (cfg.minimapZoom > 1 ? "s" : "") + " per pixel", cx, cy, cw, new Runnable() {
 			public void run() {
 				cfg.minimapZoom = Math.max(1, cfg.minimapZoom - 1);
@@ -149,6 +153,120 @@ public final class SettingsUi {
 				cfg.customMenus = !cfg.customMenus;
 			}
 		})) + 2;
+		return cy;
+	}
+
+	private int section(Canvas body, String title, int cx, int cy) {
+		body.text(title, cx, cy + 2, Colors.MUTED, false);
+		return cy + 14;
+	}
+
+	/** Widgets as switches in two columns. */
+	private int widgetGrid(AuroraConfig cfg, java.util.List<String> ids, int cx, int cy, int cw) {
+		int colW = (cw - 12) / 2;
+		for (int i = 0; i < ids.size(); i++) {
+			final AuroraConfig.Widget wdg = cfg.widget(ids.get(i));
+			int col = i % 2;
+			int rowY = cy + (i / 2) * 20;
+			ui.toggleRow(Hud.title(ids.get(i)), null, wdg.enabled, cx + col * (colW + 12), rowY, colW, save(new Runnable() {
+				public void run() {
+					wdg.enabled = !wdg.enabled;
+				}
+			}));
+		}
+		return cy + ((ids.size() + 1) / 2) * 20 + 2;
+	}
+
+	private int pvpTab(Canvas body, final AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {
+		final AuroraConfig.Pvp p = cfg.pvp;
+		cy += ui.toggleRow("Toggle sneak", "Press the Toggle sneak key (G) to keep sneaking.", p.toggleSneak, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				p.toggleSneak = !p.toggleSneak;
+			}
+		})) + 2;
+		boolean blocked = core.state != null && core.state.inWorld() && !ServerRules.freelookAllowed(core.state.serverAddress());
+		cy += ui.toggleRow("Freelook", blocked ? "This server doesn't allow freelook, so it's off here."
+				: "Hold Left Alt to look around without turning. Off on servers that ban it, like Hypixel.", p.freelook, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				p.freelook = !p.freelook;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Hit particles", "Always show critical-hit particles when you hit something.", p.hitParticles, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				p.hitParticles = !p.hitParticles;
+			}
+		})) + 2;
+		cy += ui.toggleRow("AutoGG", "Says \"" + p.autoGGMessage + "\" in chat when a minigame ends (Hypixel-style servers).", p.autoGG, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				p.autoGG = !p.autoGG;
+			}
+		})) + 2;
+		final String[] msgs = {"gg", "GG", "Good game", "gg wp"};
+		body.text("AutoGG message", cx, cy + 6, Colors.WHITE, false);
+		int bx = cx + cw;
+		for (int i = msgs.length - 1; i >= 0; i--) {
+			final String m = msgs[i];
+			int bw = body.textWidth(m) + 12;
+			bx -= bw;
+			ui.button(m, bx, cy + 1, bw, 16, m.equals(p.autoGGMessage) ? Ui.PRIMARY : Ui.SECONDARY, save(new Runnable() {
+				public void run() {
+					p.autoGGMessage = m;
+				}
+			}));
+			bx -= 4;
+		}
+		cy += 24;
+		body.text("Combo, reach, target and item counters are on the HUD tab.", cx, cy + 2, Colors.MUTED, false);
+		return cy + 16;
+	}
+
+	private int visualsTab(Canvas body, final AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {
+		final AuroraConfig.Visuals v = cfg.visuals;
+		boolean legacy = core.state != null && "1.8.9".equals(core.state.minecraftVersion());
+		cy += ui.toggleRow("Hide pumpkin overlay", "See normally while wearing a carved pumpkin.", v.hidePumpkin, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				v.hidePumpkin = !v.hidePumpkin;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Hide vignette", "Removes the dark edges around the screen.", v.hideVignette, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				v.hideVignette = !v.hideVignette;
+			}
+		})) + 2;
+		if (!legacy) {
+			cy += ui.toggleRow("Hide portal overlay", "No purple swirl while standing in a nether portal.", v.hidePortal, cx, cy, cw, save(new Runnable() {
+				public void run() {
+					v.hidePortal = !v.hidePortal;
+				}
+			})) + 2;
+		}
+		cy += ui.toggleRow("No hurt camera", "The view doesn't shake when you take damage.", v.noHurtCam, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				v.noHurtCam = !v.noHurtCam;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Low fire", "Fire covers less of the screen while you're burning.", v.lowFire, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				v.lowFire = !v.lowFire;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Hide boss bar", null, v.hideBossBar, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				v.hideBossBar = !v.hideBossBar;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Hide scoreboard", "The sidebar on the right of the screen.", v.hideScoreboard, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				v.hideScoreboard = !v.hideScoreboard;
+			}
+		})) + 2;
+		if (!legacy) {
+			cy += ui.toggleRow("Hide titles", "Big text in the middle of the screen.", v.hideTitles, cx, cy, cw, save(new Runnable() {
+				public void run() {
+					v.hideTitles = !v.hideTitles;
+				}
+			})) + 2;
+		}
 		return cy;
 	}
 
@@ -266,7 +384,12 @@ public final class SettingsUi {
 			}
 		});
 		body.text("or press B in game", cx + 128, cy + 5, Colors.MUTED, false);
-		cy += 26;
+		cy += 24;
+		cy += ui.toggleRow("Death waypoints", "Marks where you last died in each dimension.", cfg.deathWaypoints, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				cfg.deathWaypoints = !cfg.deathWaypoints;
+			}
+		})) + 6;
 		final java.util.List<AuroraConfig.Waypoint> list = Waypoints.forWorld(cfg, st.worldKey());
 		if (list.isEmpty()) {
 			body.text("No waypoints in this world yet.", cx, cy + 2, Colors.MUTED, false);

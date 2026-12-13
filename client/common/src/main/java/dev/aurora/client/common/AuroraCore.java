@@ -16,6 +16,8 @@ public final class AuroraCore {
 	public final ScreenshotCopier screenshots;
 	public final Minimap minimap = new Minimap();
 	public final ChatTweaks chat = new ChatTweaks();
+	public final Combat combat = new Combat();
+	public final Freelook freelook = new Freelook();
 	/** A cape image the player picked in Aurora Launcher (copied here before launch). */
 	public final File customCapeFile;
 	public Host host;
@@ -24,6 +26,17 @@ public final class AuroraCore {
 
 	private String notice;
 	private long noticeUntil;
+
+	// Speed and session tracking
+	private double lastX, lastZ;
+	private long lastSampleAt;
+	private double speed;
+	private long sessionStart;
+	private boolean wasDead;
+	private boolean wasInWorld;
+	// AutoGG
+	private long ggAt;
+	private long lastGg;
 
 	private AuroraCore(File gameDir, Features.OptionsBridge options) {
 		this.configDir = new File(new File(gameDir, "config"), "aurora-client");
@@ -78,11 +91,58 @@ public final class AuroraCore {
 		notice("Added " + w.name + " at " + w.x + " " + w.y + " " + w.z);
 	}
 
-	/** Per-frame HUD work: counters and minimap sampling. */
+	/** Per-frame HUD work: counters, speed and minimap sampling. */
 	public void frame(boolean attackDown, boolean useDown) {
 		counters.onFrame(attackDown, useDown);
+		if (state != null && state.inWorld()) {
+			long now = System.nanoTime();
+			if (sessionStart == 0) sessionStart = System.currentTimeMillis();
+			if (lastSampleAt == 0) {
+				lastSampleAt = now;
+				lastX = state.x();
+				lastZ = state.z();
+			} else if (now - lastSampleAt >= 100_000_000L) {
+				double dt = (now - lastSampleAt) / 1e9;
+				double dx = state.x() - lastX, dz = state.z() - lastZ;
+				double v = Math.sqrt(dx * dx + dz * dz) / dt;
+				if (v > 200) v = 0; // teleport
+				speed += (v - speed) * 0.5;
+				lastSampleAt = now;
+				lastX = state.x();
+				lastZ = state.z();
+			}
+		} else {
+			sessionStart = 0;
+			lastSampleAt = 0;
+			speed = 0;
+		}
 		AuroraConfig.Widget mm = config.widget("minimap");
 		if (state != null && mm != null && mm.enabled) minimap.update(state, Math.max(1, Math.min(4, config.minimapZoom)));
+	}
+
+	/** Horizontal speed in blocks per second. */
+	public double speed() {
+		return speed;
+	}
+
+	/** Milliseconds since you joined this world or server; 0 outside a world. */
+	public long sessionMillis() {
+		return sessionStart == 0 ? 0 : System.currentTimeMillis() - sessionStart;
+	}
+
+	/** Freelook is on and this server allows it. */
+	public boolean freelookAllowed() {
+		return config.pvp.freelook && (state == null || ServerRules.freelookAllowed(state.serverAddress()));
+	}
+
+	/** Call with each incoming chat line's plain text. */
+	public void onChat(String plain) {
+		if (!config.pvp.autoGG || plain == null) return;
+		long now = System.currentTimeMillis();
+		if (now - lastGg > 10_000L && ChatTweaks.gameOver(plain)) {
+			lastGg = now;
+			ggAt = now + 600; // a moment after the results, like a person would
+		}
 	}
 
 	/** Shows a short message at the top of the screen. */
@@ -110,5 +170,28 @@ public final class AuroraCore {
 		else features.applyFullbright();
 		String shot = screenshots.poll(config.screenshotCopy);
 		if (shot != null) notice("Screenshot copied to clipboard");
+
+		boolean inWorld = state != null && state.inWorld();
+		if (inWorld) {
+			combat.tick(state);
+			boolean dead = state.dead();
+			if (dead && !wasDead && config.deathWaypoints) {
+				AuroraConfig.Waypoint w = Waypoints.addDeath(config, state);
+				save();
+				notice("Death waypoint at " + w.x + " " + w.y + " " + w.z);
+			}
+			wasDead = dead;
+		} else {
+			wasDead = false;
+		}
+		if (wasInWorld && !inWorld) {
+			features.resetToggles();
+			freelook.stop();
+		}
+		wasInWorld = inWorld;
+		if (ggAt != 0 && System.currentTimeMillis() >= ggAt) {
+			ggAt = 0;
+			if (inWorld && host != null) host.sendChat(config.pvp.autoGGMessage);
+		}
 	}
 }

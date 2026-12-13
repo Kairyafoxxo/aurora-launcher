@@ -74,6 +74,34 @@ public final class AuroraConfig {
 		}
 	}
 
+	public static final class Pvp {
+		public boolean toggleSneak = false;
+		/** Hold the Freelook key to look around without turning. Off on servers that ban it. */
+		public boolean freelook = false;
+		/** Always show critical-hit particles when you hit something. */
+		public boolean hitParticles = false;
+		/** Say GG when a game ends (Hypixel-style end-of-game messages). */
+		public boolean autoGG = false;
+		public String autoGGMessage = "gg";
+	}
+
+	public static final class Visuals {
+		public boolean hidePumpkin = false;
+		public boolean hideVignette = false;
+		public boolean hidePortal = false;
+		public boolean noHurtCam = false;
+		public boolean lowFire = false;
+		public boolean hideBossBar = false;
+		public boolean hideScoreboard = false;
+		public boolean hideTitles = false;
+	}
+
+	public Pvp pvp = new Pvp();
+	public Visuals visuals = new Visuals();
+	/** Drop a "Death" waypoint where you die. */
+	public boolean deathWaypoints = true;
+	public boolean clock24h = false;
+
 	public Crosshair crosshair = new Crosshair();
 	public Chat chat = new Chat();
 	/** Waypoints per world (server address or singleplayer world folder). */
@@ -118,6 +146,22 @@ public final class AuroraConfig {
 		put("effects", true, 0.99f, 0.012f);
 		put("compass", false, 0.31f, 0.012f);
 		put("minimap", false, 0.99f, 0.30f);
+		// General info, second column
+		put("ping", false, 0.22f, 0.10f);
+		put("memory", false, 0.22f, 0.16f);
+		put("biome", false, 0.22f, 0.22f);
+		put("clock", false, 0.22f, 0.28f);
+		put("worldtime", false, 0.22f, 0.34f);
+		put("speed", false, 0.22f, 0.40f);
+		put("server", false, 0.22f, 0.46f);
+		put("session", false, 0.22f, 0.52f);
+		// PvP: near the crosshair and on the right
+		put("combo", false, 0.53f, 0.55f);
+		put("reach", false, 0.53f, 0.61f);
+		put("target", false, 0.40f, 0.20f);
+		put("held", false, 0.74f, 0.30f);
+		put("arrows", false, 0.74f, 0.38f);
+		put("potions", false, 0.74f, 0.46f);
 	}
 
 	private void put(String id, boolean enabled, float x, float y) {
@@ -148,6 +192,9 @@ public final class AuroraConfig {
 				if (c != null) {
 					if (c.widgets == null) c.widgets = new LinkedHashMap<String, Widget>();
 					if (c.crosshair == null) c.crosshair = new Crosshair();
+					if (c.pvp == null) c.pvp = new Pvp();
+					if (c.pvp.autoGGMessage == null || c.pvp.autoGGMessage.trim().isEmpty()) c.pvp.autoGGMessage = "gg";
+					if (c.visuals == null) c.visuals = new Visuals();
 					if (c.chat == null) c.chat = new Chat();
 					if (c.waypoints == null) c.waypoints = new LinkedHashMap<String, java.util.List<Waypoint>>();
 					if (c.cape == null) c.cape = "none";

@@ -13,17 +13,10 @@ jobs:
       - name: Fetch Minecraft
         working-directory: client/modern
         run: ./gradlew compileJava -q || true
-      - name: Print signatures
+      - name: Print bytecode
         run: |
-          JAR=$(find ~/.gradle/caches /home/runner/work -name '*.jar' -path '*minecraft*' -size +20M 2>/dev/null | grep -i -E 'client|merged|minecraft' | head -5)
-          echo "$JAR"
-          J=$(echo "$JAR" | head -1)
-          for c in net.minecraft.client.Camera net.minecraft.world.entity.Entity net.minecraft.client.renderer.ScreenEffectRenderer \
-                   net.minecraft.client.renderer.GameRenderer net.minecraft.client.gui.Hud net.minecraft.client.multiplayer.ClientLevel \
-                   net.minecraft.client.Options net.minecraft.world.entity.LivingEntity net.minecraft.client.multiplayer.PlayerInfo \
-                   net.minecraft.client.player.LocalPlayer net.minecraft.client.Minecraft net.minecraft.client.particle.ParticleEngine \
-                   net.minecraft.world.entity.player.Inventory net.minecraft.client.multiplayer.ClientPacketListener \
-                   net.minecraft.client.MouseHandler net.minecraft.client.KeyMapping net.minecraft.world.level.Level \
-                   net.minecraft.client.gui.screens.DeathScreen net.minecraft.world.phys.HitResult net.minecraft.client.renderer.LevelRenderer \
-                   net.minecraft.world.entity.player.Player; do
-            echo "===== $c"; javap -cp "$J" -p "$c" 2>&1 | grep -v '^Compiled' ; done
+          J=$(find ~/.gradle/caches -name 'minecraft-merged-deobf-26.4.jar' | head -1)
+          javap -cp "$J" -p -c net.minecraft.client.Camera | sed -n '/alignWithEntity/,/^$/p' | head -80
+          javap -cp "$J" -p -c net.minecraft.client.gui.Hud | sed -n '/extractCameraOverlays/,/^$/p' | grep -i "ldc\|invoke\|getstatic" | head -40
+          javap -cp "$J" -p -c net.minecraft.client.gui.Hud | grep -i "pumpkin" | head
+          javap -cp "$J" -p -c net.minecraft.client.renderer.ScreenEffectRenderer | sed -n '/void submitFire/,/^$/p' | head -40

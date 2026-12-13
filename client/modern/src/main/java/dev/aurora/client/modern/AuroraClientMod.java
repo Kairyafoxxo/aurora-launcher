@@ -21,6 +21,11 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.resources.Identifier;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.client.CameraType;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 
 /** Aurora Client for Minecraft 26.4. */
 public final class AuroraClientMod implements ClientModInitializer {
@@ -31,7 +36,11 @@ public final class AuroraClientMod implements ClientModInitializer {
 	private static KeyMapping zoomKey;
 	private static KeyMapping sprintKey;
 	private static KeyMapping waypointKey;
+	private static KeyMapping sneakKey;
+	private static KeyMapping freelookKey;
 	private boolean sprintHeldByUs;
+	private boolean sneakHeldByUs;
+	private CameraType cameraBeforeFreelook;
 
 	@Override
 	public void onInitializeClient() {
@@ -45,6 +54,20 @@ public final class AuroraClientMod implements ClientModInitializer {
 		zoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.zoom", InputConstants.KEY_C, category));
 		sprintKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.toggle_sprint", InputConstants.KEY_V, category));
 		waypointKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.waypoint", InputConstants.KEY_B, category));
+		sneakKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.toggle_sneak", InputConstants.KEY_G, category));
+		freelookKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.freelook", InputConstants.KEY_LALT, category));
+
+		// Combo, reach, target HUD and hit particles. Fires on this client before the attack is sent.
+		AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+			Minecraft mc = Minecraft.getInstance();
+			if (!level.isClientSide() || player != mc.player || !(entity instanceof LivingEntity target)) return InteractionResult.PASS;
+			double reach = mc.hitResult != null ? player.getEyePosition().distanceTo(mc.hitResult.getLocation()) : -1;
+			core.combat.onAttack(reach, target.hurtTime == 0);
+			ModernState.lastTarget = target;
+			ModernState.lastTargetAt = System.currentTimeMillis();
+			if (core.config.pvp.hitParticles) mc.particleEngine.createTrackingEmitter(target, ParticleTypes.CRIT);
+			return InteractionResult.PASS;
+		});
 
 		// Custom crosshair replaces the vanilla one when it's on.
 		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> graphics -> {
@@ -60,7 +83,22 @@ public final class AuroraClientMod implements ClientModInitializer {
 		// Hide repeats of the last chat message (timestamps are added in ChatComponentMixin).
 		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, timestamp) ->
 				allowMessage(core, message.getString()));
-		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || allowMessage(core, message.getString()));
+		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+			if (overlay) return true;
+			core.onChat(message.getString()); // AutoGG watches server messages
+			return allowMessage(core, message.getString());
+		});
+
+		// Hide the scoreboard, boss bar and titles when asked (other overlays are in HudMixin).
+		HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, original -> graphics -> {
+			if (!core.config.visuals.hideScoreboard) original.extractRenderState(graphics);
+		});
+		HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, original -> graphics -> {
+			if (!core.config.visuals.hideBossBar) original.extractRenderState(graphics);
+		});
+		HudElementRegistry.replaceElement(VanillaHudElements.TITLE_AND_SUBTITLE, original -> graphics -> {
+			if (!core.config.visuals.hideTitles) original.extractRenderState(graphics);
+		});
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(mc -> core.started());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
@@ -85,6 +123,7 @@ public final class AuroraClientMod implements ClientModInitializer {
 			f.screenW = graphics.guiWidth();
 			f.screenH = graphics.guiHeight();
 			f.sprintToggled = core.features.sprintToggled();
+			f.editing = false;
 			Hud.render(f);
 			core.drawNotice(canvas, graphics.guiWidth());
 		});
@@ -108,6 +147,7 @@ public final class AuroraClientMod implements ClientModInitializer {
 			if (screen == null) core.host.openSettings();
 		}
 		while (sprintKey.consumeClick()) core.features.pressToggleSprint();
+		while (sneakKey.consumeClick()) core.features.pressToggleSneak();
 		while (waypointKey.consumeClick()) {
 			if (screen == null) core.addWaypointHere();
 		}
@@ -120,6 +160,28 @@ public final class AuroraClientMod implements ClientModInitializer {
 		} else if (sprintHeldByUs) {
 			mc.options.keySprint.setDown(false);
 			sprintHeldByUs = false;
+		}
+
+		// Toggle sneak works the same way.
+		boolean sneak = core.features.sneakToggled() && mc.player != null && screen == null;
+		if (sneak) {
+			mc.options.keyShift.setDown(true);
+			sneakHeldByUs = true;
+		} else if (sneakHeldByUs) {
+			mc.options.keyShift.setDown(false);
+			sneakHeldByUs = false;
+		}
+
+		// Freelook: third person while held; EntityMixin and CameraMixin do the looking.
+		boolean look = freelookKey.isDown() && screen == null && mc.player != null && core.freelookAllowed();
+		if (look && !core.freelook.active()) {
+			core.freelook.start(mc.player.getYRot(), mc.player.getXRot());
+			cameraBeforeFreelook = mc.options.getCameraType();
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		} else if (!look && core.freelook.active()) {
+			core.freelook.stop();
+			if (cameraBeforeFreelook != null) mc.options.setCameraType(cameraBeforeFreelook);
+			cameraBeforeFreelook = null;
 		}
 
 		boolean optionsOpen = screen != null && screen.getClass().getName().contains("Options");
