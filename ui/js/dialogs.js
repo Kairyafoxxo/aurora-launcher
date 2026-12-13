@@ -239,6 +239,7 @@ export async function importDialog(path) {
 export function accountsDialog() {
   const body = h("div.form");
   let unlisten = null;
+  let signInError = null; // shown at the top until the next attempt
   const m = modal({ title: "Accounts", body, onClose: () => { unlisten?.(); unlisten = null; } });
 
   const cleanup = () => { unlisten?.(); unlisten = null; };
@@ -246,13 +247,16 @@ export function accountsDialog() {
   async function drawList() {
     await refreshAccounts();
     const hasMs = S.accounts.some((a) => a.kind === "microsoft");
-    const offlineName = h("input.input", { placeholder: "Player name", maxlength: 16, disabled: !hasMs });
-    const addOffline = h("button.btn", { disabled: !hasMs, onclick: async () => {
+    const dev = !!S.sys?.dev;
+    const canOffline = hasMs || dev;
+    const offlineName = h("input.input", { placeholder: "Player name", maxlength: 16, disabled: !canOffline });
+    const addOffline = h("button.btn", { disabled: !canOffline, onclick: async () => {
       try { S.accounts = await call("add_offline_account", { name: offlineName.value }); drawList(); render(); }
       catch (e) { toastError(e); }
     } }, "Add offline profile");
 
     body.replaceChildren(
+      signInError ? h("div.callout.bad", { role: "alert" }, h("strong", "Couldn't sign in"), h("span", signInError.replace(/^Sign-in failed:\s*/, ""))) : null,
       S.accounts.length
         ? h("div.form", S.accounts.map((a) =>
             h("div.account" + (a.active ? ".active" : ""),
@@ -268,7 +272,8 @@ export function accountsDialog() {
       h("div.field",
         h("label", "Offline profile"),
         h("div.row", h("div.grow", offlineName), addOffline),
-        h("p.hint", hasMs ? "For singleplayer and LAN testing under a different name." : "Unlocks after you add a Microsoft account that owns the game.")),
+        h("p.hint", dev && !hasMs ? "Dev build: offline profiles work without a Microsoft account. Singleplayer and LAN only."
+          : hasMs ? "For singleplayer and LAN testing under a different name." : "Unlocks after you add a Microsoft account that owns the game.")),
     );
   }
 
@@ -280,12 +285,13 @@ export function accountsDialog() {
           h("button.btn.ghost", { onclick: drawList }, "Back")));
       return;
     }
+    signInError = null;
     body.replaceChildren(h("div.row", h("div.spin"), h("span.muted", "Contacting Microsoft…")));
     let dc;
     try {
       dc = await call("ms_login_start");
     } catch (e) {
-      toastError(e);
+      signInError = e?.message || String(e);
       return drawList();
     }
     const copy = h("button.btn.small", { onclick: async () => { try { await navigator.clipboard.writeText(dc.user_code); copy.textContent = "Copied"; } catch {} } }, svg(I.copy), "Copy");
@@ -301,7 +307,7 @@ export function accountsDialog() {
     unlisten = await listen("login-finished", async (r) => {
       cleanup();
       if (r.ok) toast(`Signed in as ${r.username}`);
-      else toastError(r.error);
+      else signInError = typeof r.error === "string" ? r.error : (r.error?.message || "Sign-in failed.");
       drawList();
     });
   }

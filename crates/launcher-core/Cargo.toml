@@ -27,3 +27,8 @@ tar = "0.4"
 
 [dev-dependencies]
 tempfile = "3"
+
+[features]
+# Dev builds: offline profiles without a Microsoft account, and their own data folder.
+# Never on in release builds.
+dev = []

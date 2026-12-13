@@ -19,3 +19,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["sync", "process", "io-util", "macros", "time"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 log = "0.4"
+
+[features]
+# Private dev builds (see .github/workflows/dev-build.yml). Never used for releases.
+dev = ["launcher-core/dev"]

@@ -103,7 +103,8 @@ impl AccountStore {
     }
 
     pub fn add_offline(&mut self, name: &str) -> Result<()> {
-        if !self.has_microsoft() {
+        // Dev builds skip this so instances, mods and the client can be tested without signing in.
+        if !crate::DEV_BUILD && !self.has_microsoft() {
             return Err(Error::Auth("Add a Microsoft account that owns Minecraft before creating offline profiles.".into()));
         }
         if !auth::valid_offline_name(name) {
@@ -121,7 +122,7 @@ impl AccountStore {
     pub fn remove(&mut self, uuid: &str) {
         self.accounts.retain(|a| a.uuid != uuid);
         // Removing the last Microsoft account locks offline profiles again.
-        if !self.has_microsoft() {
+        if !crate::DEV_BUILD && !self.has_microsoft() {
             self.accounts.retain(|a| !matches!(a.kind, AccountKind::Offline));
         }
         if self.active.as_deref() == Some(uuid) || !self.accounts.iter().any(|a| Some(&a.uuid) == self.active.as_ref()) {
@@ -193,6 +194,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(feature = "dev"))]
     fn offline_requires_microsoft() {
         let mut s = AccountStore::default();
         assert!(s.add_offline("Steve").is_err());
@@ -206,5 +208,15 @@ mod tests {
         s.remove("abc");
         assert!(s.accounts.is_empty());
         assert!(s.active.is_none());
+    }
+
+    #[test]
+    #[cfg(feature = "dev")]
+    fn dev_builds_allow_offline_without_microsoft() {
+        let mut s = AccountStore::default();
+        s.add_offline("Steve").unwrap();
+        assert_eq!(s.accounts.len(), 1);
+        s.remove("nothing");
+        assert_eq!(s.accounts.len(), 1);
     }
 }

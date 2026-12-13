@@ -62,6 +62,10 @@ async function main() {
   S.settings = await call("get_settings");
   await applyTheme(S.settings.theme);
   S.sys = await call("system_info");
+  if (S.sys?.dev) {
+    document.body.dataset.dev = "true";
+    document.querySelector(".brand")?.append(h("span.dev-badge", { title: "Private dev build: offline profiles work without signing in, and it doesn't update itself." }, "DEV"));
+  }
   S.clientInfo = await call("client_info").catch(() => null);
   await Promise.all([refreshInstances(), refreshAccounts()]);
 
@@ -99,7 +103,7 @@ async function main() {
   go("home");
 
   // Look for a new launcher version a few seconds after start-up, so it doesn't slow opening.
-  if (S.settings.launcher.check_updates) setTimeout(() => checkForUpdate(false), 4000);
+  if (S.settings.launcher.check_updates && !S.sys?.dev) setTimeout(() => checkForUpdate(false), 4000);
 }
 
 /** Explains a crash in plain words, with the likely fix first. */

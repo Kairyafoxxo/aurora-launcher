@@ -78,6 +78,8 @@ pub struct SystemInfo {
     data_dir: String,
     os: &'static str,
     version: String,
+    /// A private dev build (offline profiles without Microsoft, no self-update).
+    dev: bool,
 }
 
 #[tauri::command]
@@ -94,6 +96,7 @@ pub fn system_info(app: AppHandle, state: State<'_, AppState>) -> SystemInfo {
         data_dir: state.paths.root.display().to_string(),
         os: launcher_core::rules::os_name(),
         version: app.package_info().version.to_string(),
+        dev: launcher_core::DEV_BUILD,
     }
 }
 

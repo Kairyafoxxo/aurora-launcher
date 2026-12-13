@@ -176,7 +176,7 @@ async fn minecraft_from_ms(client: &reqwest::Client, ms_token: &str, ms_refresh:
         .await?;
     if resp.status().as_u16() == 403 {
         return Err(Error::Auth(
-            "Minecraft rejected this Azure app. New Azure apps must be approved by Mojang before they can sign in (see README).".into(),
+            "Sign-in isn't available yet: Aurora is still waiting on Mojang to approve its Microsoft sign-in. Your account is fine; try again once it's approved.".into(),
         ));
     }
     let mc: serde_json::Value = resp.error_for_status()?.json().await?;

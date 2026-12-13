@@ -673,3 +673,10 @@ button.mod-name:focus-visible { outline: 2px solid var(--accent); outline-offset
 .update-btn { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); white-space: nowrap; }
 .update-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .spin.small { width: 14px; height: 14px; border-width: 2px; }
+
+/* ---------- private dev builds ---------- */
+.dev-badge { margin-left: 2px; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
+  color: #1a0d02; background: linear-gradient(135deg, #ffb347, #ff7a1a); box-shadow: 0 0 12px rgba(255, 140, 40, .35); }
+.callout.bad { display: grid; gap: 4px; padding: 11px 13px; border-radius: var(--r-sm); border: 1px solid color-mix(in srgb, #ff6b6b 45%, var(--border));
+  background: color-mix(in srgb, #ff6b6b 12%, transparent); font-size: 13px; line-height: 1.45; }
+.callout.bad strong { color: #ffb1b1; }
