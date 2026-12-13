@@ -16,7 +16,9 @@ jobs:
       - name: Print bytecode
         run: |
           J=$(find ~/.gradle/caches -name 'minecraft-merged-deobf-26.4.jar' | head -1)
-          javap -cp "$J" -p -c net.minecraft.client.Camera | sed -n '/alignWithEntity/,/^$/p' | head -80
-          javap -cp "$J" -p -c net.minecraft.client.gui.Hud | sed -n '/extractCameraOverlays/,/^$/p' | grep -i "ldc\|invoke\|getstatic" | head -40
-          javap -cp "$J" -p -c net.minecraft.client.gui.Hud | grep -i "pumpkin" | head
-          javap -cp "$J" -p -c net.minecraft.client.renderer.ScreenEffectRenderer | sed -n '/void submitFire/,/^$/p' | head -40
+          javap -cp "$J" -p -c net.minecraft.client.MouseHandler | sed -n '/public void onButton/,/^$/p' | grep -E "invoke|getfield|instanceof|if" | head -90
+          echo ===== SCREEN
+          javap -cp "$J" -p net.minecraft.client.gui.screens.Screen | grep -i "mouse\|click\|input"
+          javap -cp "$J" -p -c net.minecraft.client.gui.screens.Screen | sed -n '/boolean mouseClicked/,/^$/p' | head -40
+          echo ===== CONTAINER
+          javap -cp "$J" -p -c net.minecraft.client.gui.components.events.ContainerEventHandler | sed -n '/boolean mouseClicked/,/^$/p' | head -60
