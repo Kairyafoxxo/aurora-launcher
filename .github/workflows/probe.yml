@@ -21,11 +21,9 @@ jobs:
           for J in $JARS; do unzip -l "$J" 2>/dev/null | grep -q ' net/minecraft/client/Minecraft.class' && M="$J"; done
           for c in net.minecraft.client.renderer.texture.TextureResources 'net.minecraft.client.resources.MapTextureManager$MapInstance' net.minecraft.client.renderer.texture.TextureManager; do echo "##### $c"; javap -cp $M -c -p "$c" | grep -E 'invoke|getstatic|new |  (public|private|protected|static)|^ *[a-z].*\(' | head -150; done
           for c in com.mojang.renderpearl.api.device.GpuDevice com.mojang.renderpearl.api.commands.CommandEncoder com.mojang.blaze3d.systems.SamplerCache com.mojang.renderpearl.api.textures.FilterMode com.mojang.renderpearl.api.textures.AddressMode com.mojang.renderpearl.api.GpuFormat; do echo "=== $c"; javap -cp $M -public $c | head -60; done
-      - name: Textures
-        if: false
+      - name: Face sheet
         run: |
-          for J in $(find ~/.gradle/caches -name 'minecraft-client.jar' -path '*26.4*'); do mkdir -p tex && (cd tex && unzip -q -o "$J" 'assets/minecraft/textures/entity/*'); break; done
-          ls tex/assets/minecraft/textures/entity | head
-      - uses: actions/upload-artifact@v4
-        if: false
-        with: { name: tex264, path: tex/assets/minecraft/textures/entity }
+          pip install -q pillow
+          M=$(find ~/.gradle/caches -name 'minecraft-client.jar' -path '*26.4*' | head -1)
+          L=$(find ~/.gradle/caches -name 'minecraft-client.jar' -path '*1.8.9*' | head -1)
+          python3 probe/sheet.py "$M" "$L"
