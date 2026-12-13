@@ -19,78 +19,20 @@ jobs:
           set +e
           JARS=$(find ~/.gradle/caches -name '*.jar' -size +5M 2>/dev/null)
           for J in $JARS; do unzip -l "$J" 2>/dev/null | grep -q ' net/minecraft/client/Minecraft.class' && M="$J"; done
-          for J in $JARS; do unzip -l "$J" 2>/dev/null | grep -q ' net/minecraft/client/MinecraftClient.class' && L="$J"; done
-          echo "MODERN $M"; echo "LEGACY $L"
+          echo "MODERN $M"
           jp() { echo "=== $2"; javap -cp "$1" -public "$2" 2>&1 | grep -E "$3" | head -${4:-40}; }
-          # ---------- modern ----------
-          jp $M com.mojang.blaze3d.platform.NativeImage 'NativeImage\(|setPixel|getPixel|fillRect'
-          jp $M net.minecraft.client.renderer.texture.DynamicTexture '.'
-          jp $M net.minecraft.client.renderer.texture.TextureManager 'register|release|getTexture'
-          jp $M net.minecraft.client.gui.GuiGraphicsExtractor 'blit|enableScissor|disableScissor|pose\(|guiWidth' 60
-          for c in net.minecraft.client.renderer.RenderPipelines net.minecraft.client.gui.GuiPipeline; do jp $M $c 'GUI|TEXTURED' 30; done
-          jp $M net.minecraft.client.renderer.BiomeColors '.'
-          jp $M net.minecraft.client.player.AbstractClientPlayer 'Skin|skin'
-          jp $M net.minecraft.world.entity.player.PlayerSkin '.'
-          jp $M net.minecraft.client.resources.PlayerSkin '.'
-          jp $M net.minecraft.core.ClientAsset\$Texture '.'
-          jp $M net.minecraft.core.ClientAsset '.'
-          jp $M net.minecraft.client.gui.components.PlayerFaceRenderer '.'
-          jp $M net.minecraft.client.gui.components.PlayerFaceExtractor '.'
-          jp $M net.minecraft.client.multiplayer.ClientLevel 'entitiesForRendering|getEntities|players\('
-          jp $M net.minecraft.world.entity.Entity ' getType\(|getCustomName|hasCustomName|getName\(|getYRot|getX\(|getZ\(|isInvisible|getDisplayName|getPlainTextName|getUUID'
-          jp $M net.minecraft.world.entity.EntityType 'getKey|getCategory|getDescriptionId'
-          jp $M net.minecraft.world.entity.MobCategory 'static|isFriendly'
-          jp $M net.minecraft.world.level.storage.LevelResource 'static'
-          jp $M net.minecraft.world.level.dimension.DimensionType 'hasCeiling|ceiling'
-          jp $M net.minecraft.world.level.Level 'dimensionType|getMinY|getMaxY|isEmptyBlock'
-          jp $M net.minecraft.world.level.block.state.BlockBehaviour\$BlockStateBase 'getMapColor|isAir|getFluidState|blocksMotion|isSolid'
-          jp $M net.minecraft.world.level.material.MapColor 'calculateARGBColor|col|static.*WATER|calculateRGB' 10
-          jp $M net.minecraft.client.gui.screens.Screen 'mouseClicked|mouseDragged|mouseScrolled|keyPressed|mouseReleased|isPauseScreen|charTyped'
-          jp $M net.minecraft.client.input.MouseButtonEvent '.'
-          jp $M net.minecraft.client.input.KeyEvent '.'
-          jp $M net.minecraft.client.gui.components.events.GuiEventListener 'mouse|key'
-          # ---------- legacy ----------
-          jp $L net.minecraft.client.texture.NativeImageBackedTexture '.'
-          jp $L net.minecraft.client.texture.TextureManager 'register|getTexture|close|destroy'
-          jp $L net.minecraft.client.gui.DrawableHelper 'drawTexture|fill' 
-          jp $L net.minecraft.client.network.AbstractClientPlayerEntity 'Skin|skin|Texture'
-          jp $L net.minecraft.client.world.ClientWorld 'Entit|entit|player'
-          jp $L net.minecraft.world.World 'loadedEntities|playerEntities|entities|getEntities|dimension|getTopPosition|getBiome|isAir|getBlockState' 30
-          jp $L net.minecraft.entity.Entity 'getName|getTranslationKey|hasCustomName|getCustomName|yaw|isInvisible|getUuid|getDisplayName|getEntityName' 20
-          jp $L net.minecraft.entity.EntityType 'static|Name|name' 30
-          jp $L net.minecraft.entity.mob.Monster '.'
-          jp $L net.minecraft.server.MinecraftServer 'getLevelName|LevelName|Folder|getWorld|getServerName|WorldName' 
-          jp $L net.minecraft.server.integrated.IntegratedServer '.'
-          jp $L net.minecraft.world.dimension.Dimension 'hasCeiling|isNether|Ceiling|getType|isOverworld|hasNoSkylight|waterVaporizes'
-          jp $L net.minecraft.client.color.world.BiomeColors '.'
-          jp $L net.minecraft.block.Block 'getMaterial|getColor|MapColor|getMaterialColor'
-          jp $L net.minecraft.block.material.Material 'getColor|MapColor|isLiquid'
-          jp $L net.minecraft.block.MaterialColor '.' 10
-          jp $L net.minecraft.client.gui.screen.Screen 'mouse|handleMouse|keyPressed|shouldPauseGame|handleKeyboard'
-          echo "--- legacy MinecraftServer.getLevelName bytecode"
-          javap -cp $L -c net.minecraft.server.MinecraftServer | grep -A4 -E 'public java.lang.String (getLevelName|getServerName|getWorldName)\(' | head -30
-          echo "--- legacy entity classes"
-          unzip -l $L | grep -oE 'net/minecraft/entity/(mob|passive)/[A-Za-z]+\.class' | sort | head -80
-          # ---------- textures ----------
-          for X in $M $L; do
-            echo "=== ENTITY TEXTURES in $X"
-            CJ=$X
-            unzip -l "$CJ" | grep -q 'assets/minecraft/textures/entity/creeper' || CJ=$(for J in $JARS; do unzip -l "$J" 2>/dev/null | grep -q 'assets/minecraft/textures/entity/creeper/creeper.png' && echo $J; done | grep -v sources | head -1)
-            echo "(assets from $CJ)"
-          done
-          for CJ in $(for J in $JARS; do unzip -l "$J" 2>/dev/null | grep -q 'textures/entity/creeper/creeper.png' && echo $J; done | sort -u); do
-            echo "##### $CJ"
-            unzip -l "$CJ" | grep -oE 'assets/minecraft/textures/entity/[^ ]+\.png' | sort -u > /tmp/list.txt
-            wc -l /tmp/list.txt
-            mkdir -p /tmp/x; rm -rf /tmp/x/*
-            (cd /tmp/x && unzip -q -o "$CJ" 'assets/minecraft/textures/entity/*' 2>/dev/null)
-            python3 - <<'PY'
-          import struct,os
-          base='/tmp/x/assets/minecraft/textures/entity/'
-          for root,_,fs in os.walk(base):
-              for f in sorted(fs):
-                  if not f.endswith('.png'): continue
-                  p=os.path.join(root,f); d=open(p,'rb').read(24)
-                  print(p[len(base):], struct.unpack('>II',d[16:24]))
-          PY
-          done
+          echo "--- texture package"; unzip -l $M | grep -oE 'net/minecraft/client/renderer/texture/[A-Za-z$]+\.class' | sort
+          unzip -l $M | grep -oE 'net/minecraft/client/[a-z/]*Map[A-Za-z]*\.class' | sort
+          for c in net.minecraft.client.renderer.texture.TextureProvider 'net.minecraft.client.renderer.texture.TextureProvider$IntermediaryResources' net.minecraft.client.renderer.texture.TextureHandle net.minecraft.client.renderer.texture.AbstractTexture net.minecraft.client.renderer.texture.DynamicTextureProvider net.minecraft.client.renderer.texture.SimpleTextureHandle net.minecraft.client.renderer.texture.TextureContents; do jp $M "$c" '.' 60; done
+          for c in $(unzip -l $M | grep -oE 'net/minecraft/client/[a-z/]*(MapTextureManager|MapRenderer)[A-Za-z$]*\.class' | sed 's/\.class//;s#/#.#g'); do echo "##### $c"; javap -cp $M -p "$c" | head -40; done
+          echo "--- MapTextureManager bytecode"; javap -cp $M -c -p net.minecraft.client.resources.MapTextureManager 2>&1 | grep -E 'invoke|new |Method|public|private' | head -120
+          echo "--- renderpearl"; unzip -l $M | grep -oE 'com/mojang/renderpearl/api/[a-z/]*(GpuDevice|CommandEncoder|GpuTexture|GpuSampler|TextureFormat|FilterMode|AddressMode)[A-Za-z$]*\.class' | sort -u
+          for c in com.mojang.renderpearl.api.GpuDevice com.mojang.renderpearl.api.CommandEncoder com.mojang.renderpearl.api.textures.GpuTexture com.mojang.renderpearl.api.textures.GpuTextureView com.mojang.renderpearl.api.textures.GpuSampler; do jp $M $c '.' 50; done
+          jp $M com.mojang.blaze3d.systems.RenderSystem 'getDevice|Sampler|sampler' 20
+          unzip -l $M | grep -oE '[a-zA-Z/]*SamplerCache[A-Za-z$]*\.class'
+      - name: Textures
+        run: |
+          for J in $(find ~/.gradle/caches -name 'minecraft-client.jar' -path '*26.4*'); do mkdir -p tex && (cd tex && unzip -q -o "$J" 'assets/minecraft/textures/entity/*'); break; done
+          ls tex/assets/minecraft/textures/entity | head
+      - uses: actions/upload-artifact@v4
+        with: { name: tex264, path: tex/assets/minecraft/textures/entity }
