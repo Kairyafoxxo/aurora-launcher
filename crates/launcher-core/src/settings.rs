@@ -86,6 +86,10 @@ pub struct LauncherOptions {
     pub show_snapshots: bool,
     /// Look for a new launcher version when the launcher opens.
     pub check_updates: bool,
+    /// Show what you're playing on your Discord profile.
+    pub discord_presence: bool,
+    /// The Discord application whose name and art the presence shows.
+    pub discord_app_id: String,
 }
 
 impl Default for LauncherOptions {
@@ -96,6 +100,8 @@ impl Default for LauncherOptions {
             concurrent_downloads: 16,
             show_snapshots: false,
             check_updates: true,
+            discord_presence: true,
+            discord_app_id: option_env!("AURORA_DISCORD_APP_ID").unwrap_or("").to_string(),
         }
     }
 }

@@ -30,19 +30,55 @@ register("settings", (main) => {
   const page = h("div.page");
   const content = h("div.form");
   const nav = h("nav.side-nav", { "aria-label": "Settings sections" });
+  let query = "";
+  const search = h("input.input.settings-search", { type: "search", placeholder: "Search settings", "aria-label": "Search settings",
+    oninput: (e) => { query = e.target.value.trim().toLowerCase(); drawNav(); drawSection(); } });
   main.append(page);
   page.append(
-    h("div.page-head", h("div", h("h1", "Settings"), h("p.muted", "Changes save as you make them."))),
+    h("div.page-head", h("div", h("h1", "Settings"), h("p.muted", "Changes save as you make them.")), search),
     h("div.settings-layout", nav, content));
+
+  const FNS = () => ({ appearance, java, accounts, client, launcher, about });
 
   function drawNav() {
     nav.replaceChildren(...SECTIONS.map(([id, label, icon]) =>
-      h("button", { "aria-current": String(id === section), onclick: () => { section = id; drawNav(); drawSection(); } }, svg(icon), label)));
+      h("button", { "aria-current": String(!query && id === section), onclick: () => { section = id; query = ""; search.value = ""; drawNav(); drawSection(); } }, svg(icon), label)));
   }
 
   function drawSection() {
-    const fn = { appearance, java, accounts, client, launcher, about }[section];
-    content.replaceChildren(...fn());
+    if (!query) {
+      content.replaceChildren(...FNS()[section]());
+      return;
+    }
+    // Searching: every section, showing only the settings that match.
+    const found = [];
+    for (const [id, label] of SECTIONS) {
+      for (const sec of FNS()[id]()) {
+        if (filterSection(sec, label)) found.push(sec);
+      }
+    }
+    content.replaceChildren(...(found.length ? found : [h("div.empty", h("strong", "No settings match"), h("p.muted", "Try another word, like \"memory\" or \"theme\"."))]));
+  }
+
+  /** Hides the rows of a section that don't match the search; false if nothing matches. */
+  function filterSection(sec, sectionLabel) {
+    const heading = sec.querySelector("h2");
+    const headText = `${sectionLabel} ${heading?.textContent || ""}`.toLowerCase();
+    if (headText.includes(query)) {
+      if (heading) heading.textContent = `${sectionLabel}: ${heading.textContent}`;
+      return true;
+    }
+    let any = false;
+    for (const row of [...sec.children]) {
+      if (row === heading) continue;
+      const hit = row.textContent.toLowerCase().includes(query) || [...row.querySelectorAll("[aria-label],[placeholder]")]
+        .some((el) => (el.getAttribute("aria-label") || el.getAttribute("placeholder") || "").toLowerCase().includes(query));
+      row.hidden = !hit;
+      any ||= hit;
+    }
+    if (any && heading) heading.textContent = `${sectionLabel}: ${heading.textContent}`;
+    else if (any) sec.prepend(h("h2", sectionLabel));
+    return any;
   }
 
   // ---------- helpers ----------
@@ -212,6 +248,13 @@ register("settings", (main) => {
           switchEl(l.check_updates, (v) => { l.check_updates = v; persist(); }, "Check for updates")),
         setting("Show snapshots", "Include snapshot versions when creating instances.", switchEl(l.show_snapshots, (v) => { l.show_snapshots = v; persist(); }, "Show snapshots")),
         setting("Parallel downloads", "Lower this on slow or unstable connections.", slider(l.concurrent_downloads, 1, 32, 1, (v) => { l.concurrent_downloads = v; persist(); }, (v) => String(v)))),
+      h("section.form-section", h("h2", "Discord"),
+        setting("Show what you're playing", "Your Discord profile shows the instance you're playing and for how long. Needs the Discord app open.",
+          switchEl(l.discord_presence, (v) => { l.discord_presence = v; persist(); }, "Show what you're playing on Discord")),
+        h("div.field", h("label", "Discord application ID"),
+          h("input.input", { value: l.discord_app_id || "", placeholder: "e.g. 1316800000000000000", inputmode: "numeric", style: { maxWidth: "320px" },
+            oninput: (e) => { l.discord_app_id = e.target.value.replace(/[^0-9]/g, ""); persist(); } }),
+          h("p.hint", "Discord shows the name and image of this application. Create one free at discord.com/developers/applications, name it \"Aurora Launcher\", and upload an image called \"aurora\" under Rich Presence art."))),
     ];
   }
 

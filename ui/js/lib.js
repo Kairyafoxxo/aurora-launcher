@@ -123,7 +123,8 @@ export function onProgress(p) {
     t = { el, label, bar };
     tasks.set(p.task, t);
   }
-  t.label.textContent = p.total > 1 && !p.finished ? `${p.label} (${p.done}/${p.total})` : p.label;
+  const speed = p.speed && !p.finished ? `  ${fmtBytes(p.speed)}/s` : "";
+  t.label.textContent = (p.total > 1 && !p.finished ? `${p.label} (${p.done}/${p.total})` : p.label) + speed;
   const pct = p.total ? Math.min(100, (p.done / p.total) * 100) : 0;
   t.bar.classList.toggle("indeterminate", p.total <= 1 && !p.finished);
   t.bar.firstChild.style.width = pct + "%";

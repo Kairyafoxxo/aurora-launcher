@@ -74,6 +74,40 @@ pub async fn prepare(
     concurrency: usize,
     rep: &Reporter,
 ) -> Result<Prepared> {
+    prepare_with(paths, client, mc, loader, game_dir, concurrency, rep, false).await
+}
+
+/// Like [`prepare`], but throws away cached version files, checks every asset's hash and
+/// unpacks natives again: fixes damaged installs.
+pub async fn repair(
+    paths: &Paths,
+    client: &reqwest::Client,
+    mc: &str,
+    loader: Option<(fabric::Flavor, &str)>,
+    game_dir: &Path,
+    concurrency: usize,
+    rep: &Reporter,
+) -> Result<Prepared> {
+    rep.report("Clearing cached version files", 0, 1);
+    let _ = std::fs::remove_file(paths.version_json(mc));
+    if let Some((flavor, l)) = loader {
+        let _ = std::fs::remove_dir_all(paths.version_dir(&fabric::profile_id(flavor, mc, l)));
+    }
+    let _ = std::fs::remove_dir_all(paths.natives(mc));
+    prepare_with(paths, client, mc, loader, game_dir, concurrency, rep, true).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn prepare_with(
+    paths: &Paths,
+    client: &reqwest::Client,
+    mc: &str,
+    loader: Option<(fabric::Flavor, &str)>,
+    game_dir: &Path,
+    concurrency: usize,
+    rep: &Reporter,
+    deep: bool,
+) -> Result<Prepared> {
     paths.ensure()?;
     rep.report("Fetching version info", 0, 1);
     let vanilla = vanilla_json(paths, client, mc).await?;
@@ -157,8 +191,9 @@ pub async fn prepare(
         });
     }
     // Asset files are content-addressed; a size check is enough for files already present.
+    // Repair checks every hash instead.
     let (present, missing): (Vec<_>, Vec<_>) = asset_dls.into_iter().partition(|d| {
-        std::fs::metadata(&d.path).map(|m| Some(m.len()) == d.size).unwrap_or(false)
+        !deep && std::fs::metadata(&d.path).map(|m| Some(m.len()) == d.size).unwrap_or(false)
     });
     let _ = present;
     http::download_all(client, missing, concurrency, "Downloading assets", rep).await?;

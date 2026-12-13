@@ -5,7 +5,9 @@
 
 pub mod accounts;
 pub mod auth;
+pub mod backups;
 pub mod client;
+pub mod crash;
 pub mod error;
 pub mod fabric;
 pub mod http;
@@ -20,6 +22,7 @@ pub mod mrpack;
 pub mod paths;
 pub mod progress;
 pub mod rules;
+pub mod servers;
 pub mod settings;
 
 pub use error::{Error, Result};

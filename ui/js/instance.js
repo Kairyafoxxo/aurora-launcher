@@ -326,7 +326,53 @@ register("instance", (main, route) => {
       h("section.form-section", h("h2", "Window"),
         h("div.two", h("div.field", h("label", "Width"), width), h("div.field", h("label", "Height"), height)),
         h("div.setting", h("div.text", h("strong", "Start in fullscreen")), switchEl(st.fullscreen, (v) => (st.fullscreen = v), "Start in fullscreen"))),
-      h("div.row", save)));
+      h("div.row", save),
+      backupsSection(),
+      maintenanceSection()));
+  }
+
+  // ---------- backups and repair ----------
+
+  function backupsSection() {
+    const list = h("div.backup-list");
+    const box = h("section.form-section", h("h2", "Settings backups"),
+      h("p.hint", "Backups hold mod settings (the config folder), video and control options, and the server list. Mods and worlds aren't included. Aurora also makes one automatically each day you play."),
+      list,
+      h("div.row", h("button.btn.small", { onclick: async () => {
+        try { await call("create_backup", { id: inst.id }); toast("Settings backed up"); load(); } catch (e) { toastError(e); }
+      } }, svg(I.download), "Back up now")));
+    async function load() {
+      let items = [];
+      try { items = await call("list_backups", { id: inst.id }); } catch (e) { toastError(e); }
+      list.replaceChildren(...(items.length ? items.map((b) => h("div.backup-row",
+        h("div", h("strong", new Date(b.created * 1000).toLocaleString()), h("span.small.muted", `${b.automatic ? "Automatic" : "Manual"}  /  ${fmtBytes(b.size)}`)),
+        h("div.row",
+          h("button.btn.small", { onclick: async () => {
+            if (inst.running) return toast("Close Minecraft before restoring settings.", "error");
+            if (!(await confirmDialog("Restore these settings?", "Settings in this backup replace the current ones. Your current settings are backed up first, so you can undo this.", "Restore", false))) return;
+            try { await call("restore_backup", { id: inst.id, file: b.file }); toast("Settings restored"); load(); } catch (e) { toastError(e); }
+          } }, "Restore"),
+          h("button.btn.small.ghost.icon.danger", { "aria-label": "Delete backup", title: "Delete", onclick: async () => {
+            if (!(await confirmDialog("Delete this backup?", "It can't be recovered."))) return;
+            try { await call("delete_backup", { id: inst.id, file: b.file }); load(); } catch (e) { toastError(e); }
+          } }, svg(I.trash)))))
+        : [h("p.small.muted", "No backups yet.")]));
+    }
+    load();
+    return box;
+  }
+
+  function maintenanceSection() {
+    return h("section.form-section", h("h2", "Repair"),
+      h("div.setting",
+        h("div.text", h("strong", "Repair instance"), h("span.small.muted", "Checks every game file and downloads again anything missing or damaged. Your worlds, mods and settings stay as they are.")),
+        h("button.btn.small", { onclick: async (e) => {
+          if (inst.running) return toast("Close Minecraft before repairing this instance.", "error");
+          const b = e.currentTarget; b.disabled = true;
+          try { await call("repair_instance", { id: inst.id }); toast("Repair finished. Everything checks out."); }
+          catch (err) { toastError(err); }
+          finally { b.disabled = false; }
+        } }, "Repair")));
   }
 
   async function reloadInst() {

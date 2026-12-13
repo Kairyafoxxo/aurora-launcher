@@ -1,6 +1,6 @@
 // Entry point: window chrome, navigation, global events, drag and drop.
 
-import { call, listen, svg, win, onProgress, toast, toastError } from "./lib.js";
+import { call, listen, svg, win, onProgress, toast, toastError, h, modal } from "./lib.js";
 import { I } from "./icons.js";
 import { S, go, render, dispatch, refreshInstances, refreshAccounts } from "./store.js";
 import { applyTheme } from "./theme.js";
@@ -9,6 +9,7 @@ import { instanceState } from "./instance.js";
 import "./home.js";
 import "./instances.js";
 import "./browse.js";
+import "./servers.js";
 import "./settings.js";
 import { checkForUpdate } from "./updater.js";
 
@@ -68,10 +69,7 @@ async function main() {
     listen(ev, async (p) => {
       await refreshInstances();
       dispatch(ev, p);
-      if (ev === "game-exit" && p.code && p.code !== 0) {
-        const inst = S.instances.find((i) => i.id === p.id);
-        toast(`${inst?.name || "Minecraft"} closed with an error (code ${p.code}). Check its Logs tab.`, "error");
-      }
+      if (ev === "game-exit" && p.crash) crashDialog(p);
     });
   }
   listen("login-finished", () => refreshAccounts());
@@ -90,6 +88,27 @@ async function main() {
 
   // Look for a new launcher version a few seconds after start-up, so it doesn't slow opening.
   if (S.settings.launcher.check_updates) setTimeout(() => checkForUpdate(false), 4000);
+}
+
+/** Explains a crash in plain words, with the likely fix first. */
+function crashDialog(p) {
+  const inst = S.instances.find((i) => i.id === p.id);
+  const c = p.crash;
+  const m = modal({
+    title: c.title,
+    wide: true,
+    body: h("div.crash",
+      h("p.muted", `${inst?.name || "Minecraft"} closed${p.code != null ? ` with exit code ${p.code}` : ""}.`),
+      h("ul.crash-hints", c.hints.map((t) => h("li", t))),
+      c.excerpt ? h("pre.crash-excerpt", c.excerpt) : null),
+    actions: [
+      h("button.btn.ghost", { onclick: async () => {
+        try { await navigator.clipboard.writeText(`${c.title}\n\n${c.hints.join("\n")}\n\n${c.excerpt}`); toast("Copied"); } catch { toast("Couldn't copy", "error"); }
+      } }, svg(I.copy), "Copy details"),
+      c.file ? h("button.btn.ghost", { onclick: () => call("open_folder", { instance: p.id, sub: "crash-reports" }).catch(toastError) }, svg(I.folder), "Crash reports") : null,
+      h("button.btn.primary", { onclick: () => { m.close(); go("instance", { id: p.id, tab: "logs" }); } }, "Open logs"),
+    ],
+  });
 }
 
 main().catch((e) => {

@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod discord;
 mod state;
 mod updater;
 
@@ -18,6 +19,9 @@ fn main() {
                 let st = app.state::<state::AppState>();
                 st.client_jars.lock().unwrap().insert(0, dir.join("resources").join("client"));
             }
+            let launcher = app.state::<state::AppState>().settings().launcher;
+            discord::configure(&launcher.discord_app_id, launcher.discord_presence);
+            discord::in_launcher();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -62,6 +66,15 @@ fn main() {
             commands::set_active_account,
             commands::get_log,
             commands::kill_instance,
+            commands::repair_instance,
+            commands::list_servers,
+            commands::ping_server,
+            commands::add_favorite_server,
+            commands::remove_favorite_server,
+            commands::list_backups,
+            commands::create_backup,
+            commands::restore_backup,
+            commands::delete_backup,
             commands::launch_instance,
             updater::check_launcher_update,
             updater::install_launcher_update,

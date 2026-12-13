@@ -104,13 +104,13 @@ export function tileEl(inst, extra = "") {
   return t;
 }
 
-export async function play(id) {
+export async function play(id, server = null) {
   if (S.launching.has(id)) return;
   S.launching.add(id);
   setActiveInstance(id);
   dispatch("launching", { id });
   try {
-    await call("launch_instance", { id });
+    await call("launch_instance", { id, server });
   } catch (e) {
     toastError(e);
   } finally {

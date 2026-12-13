@@ -9,7 +9,7 @@ use launcher_core::launch::{self, LaunchOptions};
 use launcher_core::modrinth::{self, SearchQuery, SearchResult, Version};
 use launcher_core::mrpack::{self, PackSummary};
 use launcher_core::settings::{self, Settings};
-use launcher_core::{auth, client, fabric, install, Error, Result};
+use launcher_core::{auth, backups, client, crash, fabric, install, servers, Error, Result};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -29,6 +29,7 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 #[tauri::command]
 pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> R<Settings> {
     settings::save(&state.paths, &settings)?;
+    crate::discord::configure(&settings.launcher.discord_app_id, settings.launcher.discord_presence);
     *state.settings.lock().unwrap() = settings.clone();
     Ok(settings)
 }
@@ -477,11 +478,117 @@ struct LogLine<'a> {
 struct GameEvent {
     id: String,
     code: Option<i32>,
+    /// Why it crashed, when it did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    crash: Option<crash::CrashReport>,
 }
 
 #[tauri::command]
 pub fn get_log(state: State<'_, AppState>, id: String) -> Vec<String> {
     state.logs.lock().unwrap().get(&id).map(|b| b.iter().cloned().collect()).unwrap_or_default()
+}
+
+/// Re-downloads anything damaged or missing for an instance and reinstalls Aurora Client.
+#[tauri::command]
+pub async fn repair_instance(app: AppHandle, state: State<'_, AppState>, id: String) -> R<()> {
+    if state.is_running(&id) {
+        return Err(Error::other("Close Minecraft before repairing this instance."));
+    }
+    let settings = state.settings();
+    let inst = instances::get(&state.paths, &id)?;
+    let game_dir = instances::game_dir(&state.paths, &id);
+    let rep = reporter(&app, format!("repair:{id}"));
+    let result: Result<()> = async {
+        install::repair(&state.paths, &state.http, &inst.mc_version, inst.loader.fabric(), &game_dir, state.concurrency(), &rep).await?;
+        if inst.aurora_client {
+            let dirs = state.client_jars.lock().unwrap().clone();
+            let theme = client::ThemeSync {
+                accent: settings.theme.accent.clone(),
+                mode: settings.theme.mode.clone(),
+                preset: settings.theme.preset.clone(),
+            };
+            client::prepare(&state.paths, &state.http, &inst, &dirs, &theme, &rep).await?;
+        }
+        Ok(())
+    }
+    .await;
+    rep.finish(if result.is_ok() { "Repaired" } else { "Repair failed" });
+    result
+}
+
+// ---------- servers ----------
+
+#[derive(Serialize)]
+pub struct ServerEntry {
+    name: String,
+    address: String,
+    icon: Option<String>,
+    favorite: bool,
+    /// Instances whose server list has it.
+    instances: Vec<String>,
+}
+
+/// Favorites plus every server saved in an instance's multiplayer list.
+#[tauri::command]
+pub fn list_servers(state: State<'_, AppState>) -> R<Vec<ServerEntry>> {
+    let mut out: Vec<ServerEntry> = servers::favorites(&state.paths)
+        .into_iter()
+        .map(|s| ServerEntry { name: s.name, address: s.address, icon: s.icon, favorite: true, instances: vec![] })
+        .collect();
+    for inst in instances::list(&state.paths)? {
+        for s in servers::read_servers_dat(&instances::game_dir(&state.paths, &inst.id)) {
+            match out.iter_mut().find(|e| e.address.eq_ignore_ascii_case(&s.address)) {
+                Some(e) => {
+                    if e.icon.is_none() {
+                        e.icon = s.icon;
+                    }
+                    if !e.instances.contains(&inst.id) {
+                        e.instances.push(inst.id.clone());
+                    }
+                }
+                None => out.push(ServerEntry { name: s.name, address: s.address, icon: s.icon, favorite: false, instances: vec![inst.id.clone()] }),
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn ping_server(address: String) -> R<servers::ServerStatus> {
+    servers::ping(&address).await
+}
+
+#[tauri::command]
+pub fn add_favorite_server(state: State<'_, AppState>, name: String, address: String) -> R<()> {
+    servers::add_favorite(&state.paths, &name, &address).map(|_| ())
+}
+
+#[tauri::command]
+pub fn remove_favorite_server(state: State<'_, AppState>, address: String) -> R<()> {
+    servers::remove_favorite(&state.paths, &address).map(|_| ())
+}
+
+#[tauri::command]
+pub fn list_backups(state: State<'_, AppState>, id: String) -> R<Vec<backups::Backup>> {
+    backups::list(&state.paths, &id)
+}
+
+#[tauri::command]
+pub fn create_backup(state: State<'_, AppState>, id: String) -> R<backups::Backup> {
+    backups::create(&state.paths, &id, false)
+}
+
+#[tauri::command]
+pub fn restore_backup(state: State<'_, AppState>, id: String, file: String) -> R<()> {
+    if state.is_running(&id) {
+        return Err(Error::other("Close Minecraft before restoring settings."));
+    }
+    backups::restore(&state.paths, &id, &file)
+}
+
+#[tauri::command]
+pub fn delete_backup(state: State<'_, AppState>, id: String, file: String) -> R<()> {
+    backups::delete(&state.paths, &id, &file)
 }
 
 #[tauri::command]
@@ -494,7 +601,7 @@ pub fn kill_instance(state: State<'_, AppState>, id: String) {
 }
 
 #[tauri::command]
-pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: String) -> R<()> {
+pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: String, server: Option<String>) -> R<()> {
     if state.is_running(&id) {
         return Err(Error::other("This instance is already running."));
     }
@@ -509,6 +616,11 @@ pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: Str
             let mut acc = state.accounts.lock().await;
             acc.launch_auth(&state.paths, &state.http, &settings.launcher.azure_client_id).await?
         };
+
+        // A daily safety copy of the instance's settings (mod configs, options, servers).
+        if let Err(e) = backups::auto_daily(&state.paths, &id) {
+            state.push_log(&id, format!("[Aurora] Couldn't back up settings: {e}"));
+        }
 
         let prepared = install::prepare(
             &state.paths,
@@ -554,7 +666,12 @@ pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: Str
             game_dir: game_dir.clone(),
             auth: auth.clone(),
         };
-        let (java, args) = launch::build_args(&state.paths, &prepared, &opts);
+        let (java, mut args) = launch::build_args(&state.paths, &prepared, &opts);
+        if let Some(addr) = server.as_deref().filter(|a| !a.trim().is_empty()) {
+            servers::parse_address(addr)?;
+            args.extend(servers::join_args(&inst.mc_version, addr.trim()));
+            state.push_log(&id, format!("[Aurora] Joining {addr}"));
+        }
 
         state.logs.lock().unwrap().insert(id.clone(), Default::default());
         let header = format!("[Aurora] {} {}", java.display(), launch::redact(&args, &auth.access_token).join(" "));
@@ -570,7 +687,12 @@ pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: Str
 
         inst.last_played = Some(instances::now());
         instances::save(&state.paths, &inst)?;
-        let _ = app.emit("game-started", GameEvent { id: id.clone(), code: None });
+        let _ = app.emit("game-started", GameEvent { id: id.clone(), code: None, crash: None });
+        crate::discord::playing(&inst.name, &format!("Minecraft {}{}", inst.mc_version, match &inst.loader {
+            Loader::Vanilla => String::new(),
+            Loader::Fabric { .. } => " with Fabric".into(),
+            Loader::LegacyFabric { .. } => " with Legacy Fabric".into(),
+        }));
 
         // Stream stdout and stderr to the UI.
         let token = auth.access_token.clone();
@@ -596,10 +718,12 @@ pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: Str
         let app2 = app.clone();
         let id2 = id.clone();
         let started = std::time::Instant::now();
+        let game_dir2 = game_dir.clone();
         tokio::spawn(async move {
+            let mut stopped = false;
             let status = tokio::select! {
                 s = child.wait() => s,
-                _ = rx => { let _ = child.kill().await; child.wait().await }
+                _ = rx => { stopped = true; let _ = child.kill().await; child.wait().await }
             };
             let st = app2.state::<AppState>();
             st.running.lock().unwrap().remove(&id2);
@@ -609,7 +733,19 @@ pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: Str
             }
             let code = status.ok().and_then(|s| s.code());
             st.push_log(&id2, format!("[Aurora] Game closed (exit code {})", code.map(|c| c.to_string()).unwrap_or("?".into())));
-            let _ = app2.emit("game-exit", GameEvent { id: id2, code });
+            // Give the game a moment to finish writing its crash report.
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            let crash = if stopped {
+                None
+            } else {
+                let log: Vec<String> = st.logs.lock().unwrap().get(&id2).map(|b| b.iter().cloned().collect()).unwrap_or_default();
+                let since = std::time::SystemTime::now() - started.elapsed();
+                crash::analyze(&game_dir2, since, code, &log)
+            };
+            let _ = app2.emit("game-exit", GameEvent { id: id2, code, crash });
+            if st.running.lock().unwrap().is_empty() {
+                crate::discord::in_launcher();
+            }
 
             let after = st.settings().launcher.after_launch;
             if let Some(w) = app2.get_webview_window("main") {

@@ -12,6 +12,9 @@ pub struct Progress {
     pub done: u64,
     pub total: u64,
     pub finished: bool,
+    /// Download speed in bytes per second, while downloading.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub speed: Option<u64>,
 }
 
 pub type ProgressFn = Arc<dyn Fn(Progress) + Send + Sync>;
@@ -32,10 +35,14 @@ impl Reporter {
     }
 
     pub fn report(&self, label: &str, done: u64, total: u64) {
-        (self.f)(Progress { task: self.task.clone(), label: label.to_string(), done, total, finished: false });
+        (self.f)(Progress { task: self.task.clone(), label: label.to_string(), done, total, finished: false, speed: None });
+    }
+
+    pub fn report_speed(&self, label: &str, done: u64, total: u64, bytes_per_sec: u64) {
+        (self.f)(Progress { task: self.task.clone(), label: label.to_string(), done, total, finished: false, speed: Some(bytes_per_sec) });
     }
 
     pub fn finish(&self, label: &str) {
-        (self.f)(Progress { task: self.task.clone(), label: label.to_string(), done: 1, total: 1, finished: true });
+        (self.f)(Progress { task: self.task.clone(), label: label.to_string(), done: 1, total: 1, finished: true, speed: None });
     }
 }
