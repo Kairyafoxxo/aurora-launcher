@@ -89,9 +89,18 @@ async fn fetch_one(client: &reqwest::Client, d: &Download, bytes: &AtomicU64) ->
     Err(last_err.unwrap_or_else(|| Error::other("no download URL")))
 }
 
+/// Where a download is written before it's checked: the full name plus ".part".
+/// (Replacing the extension instead made "jvm.cfg" and "jvm.lib", or "java.exe" and "java.dll",
+/// share one temporary file, so parallel downloads could write into each other's finished file.)
+pub(crate) fn part_path(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".part");
+    PathBuf::from(name)
+}
+
 async fn fetch_to(client: &reqwest::Client, url: &str, d: &Download, bytes: &AtomicU64) -> Result<()> {
     let resp = client.get(url).send().await?.error_for_status()?;
-    let tmp = d.path.with_extension("part");
+    let tmp = part_path(&d.path);
     let mut file = tokio::fs::File::create(&tmp).await?;
     let mut body = resp.bytes_stream();
     while let Some(chunk) = body.next().await {
@@ -205,3 +214,17 @@ pub async fn get_json_cached<T: serde::de::DeserializeOwned>(
         },
     }
 }
+
+#[cfg(test)]
+mod part_tests {
+    use super::part_path;
+    use std::path::Path;
+
+    #[test]
+    fn temporary_names_never_collide() {
+        assert_ne!(part_path(Path::new("lib/jvm.cfg")), part_path(Path::new("lib/jvm.lib")));
+        assert_ne!(part_path(Path::new("bin/java.exe")), part_path(Path::new("bin/java.dll")));
+        assert_eq!(part_path(Path::new("lib/jvm.cfg")), Path::new("lib/jvm.cfg.part"));
+    }
+}
+

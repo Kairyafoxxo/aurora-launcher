@@ -98,7 +98,9 @@ pub async fn ensure_runtime(
     rep: &Reporter,
 ) -> Result<PathBuf> {
     let dir = paths.java().join(component);
-    let marker = dir.join(".aurora-complete");
+    // v2: runtimes installed before the download fix may have damaged files (two files could share
+    // a temporary name). Those get checked against Mojang's hashes once and repaired.
+    let marker = dir.join(".aurora-complete-v2");
     if marker.exists() {
         if let Some(bin) = find_java_bin(&dir) {
             return Ok(bin);
