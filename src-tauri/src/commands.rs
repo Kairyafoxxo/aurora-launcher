@@ -9,7 +9,7 @@ use launcher_core::launch::{self, LaunchOptions};
 use launcher_core::modrinth::{self, SearchQuery, SearchResult, Version};
 use launcher_core::mrpack::{self, PackSummary};
 use launcher_core::settings::{self, Settings};
-use launcher_core::{auth, backups, client, crash, curseforge, fabric, forge, install, servers, Error, Result};
+use launcher_core::{auth, backups, client, content_meta, crash, curseforge, fabric, forge, install, servers, Error, Result};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -485,10 +485,35 @@ pub async fn modrinth_install_modpack(app: AppHandle, state: State<'_, AppState>
     Ok(view(&state, r?))
 }
 
-/// Project ids installed in an instance through Aurora.
+/// Modrinth project ids in an instance: ones Aurora installed, plus any file in the
+/// matching folder that Modrinth recognises (from a modpack, or added by hand).
 #[tauri::command]
-pub fn installed_projects(state: State<'_, AppState>, instance: String) -> Vec<String> {
-    modrinth::load_index(&state.paths, &instance).items.into_iter().map(|i| i.project_id).collect()
+pub async fn installed_projects(state: State<'_, AppState>, instance: String, project_type: Option<String>) -> R<Vec<String>> {
+    let mut ids: Vec<String> = modrinth::load_index(&state.paths, &instance).items.into_iter().map(|i| i.project_id).collect();
+    let kind = match project_type.as_deref().unwrap_or("mod") {
+        "resourcepack" => "resourcepacks",
+        "shader" => "shaderpacks",
+        _ => "mods",
+    };
+    if let Ok(found) = content_meta::identify(&state.paths, &state.http, &instance, kind).await {
+        ids.extend(found.into_values().filter_map(|m| m.project_id));
+    }
+    ids.sort();
+    ids.dedup();
+    Ok(ids)
+}
+
+/// Name, icon and Modrinth project for each file in a content folder, by file name.
+/// With `remote` false, only what the files say about themselves (fast, offline).
+#[tauri::command]
+pub async fn content_meta(state: State<'_, AppState>, id: String, kind: String, remote: bool) -> R<std::collections::HashMap<String, content_meta::FileMeta>> {
+    instances::content_dir(&state.paths, &id, &kind)?;
+    if remote {
+        content_meta::identify(&state.paths, &state.http, &id, &kind).await
+    } else {
+        let (p, i, k) = (state.paths.clone(), id.clone(), kind.clone());
+        tauri::async_runtime::spawn_blocking(move || content_meta::local(&p, &i, &k)).await.map_err(|e| Error::other(e.to_string()))
+    }
 }
 
 // ---------- accounts ----------

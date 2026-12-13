@@ -15,7 +15,8 @@ A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust an
 - **Repair and backups**: repair re-checks every game file and downloads anything damaged. Settings backups save mod configs, options and the server list, automatically once a day and whenever you ask, and restore in one click.
 - **Discord**: shows what you're playing on your Discord profile (needs a Discord application ID, see Settings → Launcher).
 - **Settings search**: find any launcher setting by typing.
-- **Modrinth browser**: search mods, modpacks, resource packs and shaders. Results are filtered to the target instance's Minecraft version. Required dependencies install automatically; pick older versions from the Versions list.
+- **Modrinth browser**: search mods, modpacks, resource packs and shaders. Results are filtered to the target instance's Minecraft version. Required dependencies install automatically; pick older versions from the Versions list. Filter by Modrinth's categories, or use **For builders** to find decoration and building-block mods (like Macaw's) and building tools (WorldEdit, Axiom, Litematica, building wands). Results you already have are marked Installed, even ones that came from a modpack or were added by hand, and the page lists what's already in the instance.
+- **Mod lists with icons**: an instance's mods, resource packs and shaders show their real names, icons and versions. Aurora reads them from each file and matches the file's hash on Modrinth, and caches the result.
 - **Mod management**: turn mods, resource packs and shaders on or off, delete them, or drop `.jar`/`.zip` files onto an instance.
 - **Per-instance settings**: memory, Java path, JVM arguments, game arguments, window size, fullscreen, Minecraft and loader version.
 - **Automatic Java**: downloads the exact Java runtime each Minecraft version asks for (Mojang's runtimes, with Adoptium as a fallback, e.g. for Linux on ARM). Or point at your own.
@@ -176,6 +177,7 @@ crates/launcher-core/   Rust library, no Tauri dependency (installs, launches, a
   src/auth.rs           Microsoft → Xbox → Minecraft sign-in
   src/mrpack.rs         .mrpack import
   src/modrinth.rs       search and install
+  src/content_meta.rs   names, icons and Modrinth projects for files in an instance
   src/client.rs         Aurora Client: bundled mod install, theme sync, curated pack
 src-tauri/              the desktop app: commands the UI calls, events, window
   resources/client/     bundled Aurora Client jars (filled by the workflow)

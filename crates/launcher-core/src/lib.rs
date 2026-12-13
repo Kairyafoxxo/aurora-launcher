@@ -7,6 +7,7 @@ pub mod accounts;
 pub mod auth;
 pub mod backups;
 pub mod client;
+pub mod content_meta;
 pub mod crash;
 pub mod curseforge;
 pub mod error;

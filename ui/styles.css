@@ -612,3 +612,52 @@ body[data-route="home"] .art-fade {
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .card:hover, .recent:hover { transform: none; }
 }
+
+/* ---------- mod rows with icons (instance content, "already installed") ---------- */
+.mod-list { display: grid; }
+.mod-row { display: flex; align-items: center; gap: 12px; padding: calc(9px * var(--pad)) 16px; border-top: 1px solid var(--border); min-width: 0; }
+.mod-row:first-child { border-top: 0; }
+.list .mod-row:hover { background: color-mix(in srgb, var(--component) 50%, transparent); }
+.modal .mod-list { max-height: min(56vh, 520px); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.mod-icon { flex: none; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 14%, var(--component)); color: var(--accent); font-family: var(--font-display); font-weight: 600; font-size: 16px;
+  box-shadow: inset 0 0 0 1px var(--border); }
+.mod-icon img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.mod-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.mod-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-name { all: unset; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.mod-name { cursor: pointer; }
+button.mod-name:hover { color: var(--accent); }
+button.mod-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.mod-row .size { width: 64px; text-align: right; }
+.mod-row.off .mod-icon { filter: grayscale(1); opacity: .5; }
+.mod-row.off .mod-name { color: var(--muted); }
+
+/* ---------- browse categories ---------- */
+.cat-bar { display: grid; gap: 10px; margin: -2px 0 14px; }
+.cat-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--component) 55%, transparent); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: color .12s, border-color .12s, background .12s; }
+.cat:hover { color: var(--text); border-color: var(--border-hover); }
+.cat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cat[aria-pressed="true"] { color: var(--text); border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.cat svg { width: 14px; height: 14px; }
+.cat.builders { color: var(--text); border-color: color-mix(in srgb, #e0a56b 45%, var(--border)); background: color-mix(in srgb, #e0a56b 12%, transparent); }
+.cat.builders svg { color: #e9b47e; }
+.cat.builders[aria-pressed="true"] { border-color: #e0a56b; background: color-mix(in srgb, #e0a56b 24%, transparent); }
+.cat.clear { border-style: dashed; }
+.builder-panel { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, #e0a56b 35%, var(--border));
+  background: linear-gradient(100deg, color-mix(in srgb, #e0a56b 12%, transparent), transparent 60%), color-mix(in srgb, var(--card) 85%, transparent); }
+.builder-panel > svg { width: 22px; height: 22px; color: #e9b47e; flex: none; }
+.builder-panel .grow { display: grid; gap: 2px; }
+.seg.small button { height: 28px; padding: 0 12px; font-size: 12.5px; }
+.browse-note { display: flex; align-items: center; gap: 12px; margin: -6px 0 14px; min-height: 30px; flex-wrap: wrap; }
+.check-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; }
+.check-label input { accent-color: var(--accent); }
+.result.has { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+.tag-slot:empty { display: none; }
+.installed-tag { height: 20px; padding: 0 8px; font-size: 11.5px; }
+.btn.installed:disabled { opacity: 1; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); cursor: default; }
+.cat-tag { padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, var(--component) 70%, transparent); border: 1px solid var(--border); font-size: 11.5px; line-height: 18px; }
+@media (max-width: 760px) { .builder-panel { flex-wrap: wrap; } }

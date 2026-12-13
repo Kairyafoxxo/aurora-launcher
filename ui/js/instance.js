@@ -15,6 +15,20 @@ const CONTENT = {
 
 export const instanceState = { id: null, tab: null };
 
+/** Icon, name and file details for a mod / pack file. `meta` comes from `content_meta`. */
+export function contentRow(file, meta = {}, extra = {}) {
+  const name = meta.title || file.display_name.replace(/\.(jar|zip)$/i, "");
+  const letter = (name.match(/[A-Za-z0-9]/)?.[0] || "?").toUpperCase();
+  const icon = h("div.mod-icon", meta.icon ? h("img", { src: meta.icon, alt: "", loading: "lazy", onerror: (e) => e.target.replaceWith(letter) }) : letter);
+  const details = [meta.version ? `Version ${meta.version}` : null, file.display_name].filter(Boolean).join("  /  ");
+  const title = meta.slug
+    ? h("button.mod-name", { title: "Open on modrinth.com", onclick: () => call("open_url", { url: `https://modrinth.com/project/${meta.slug}` }).catch(toastError) }, name)
+    : h("span.mod-name", { title: name }, name);
+  return h("div.mod-row" + (file.enabled === false ? ".off" : ""), extra.before || null, icon,
+    h("div.mod-text", title, h("span.small.muted", { title: file.display_name }, details)),
+    ...(extra.after || []));
+}
+
 register("instance", (main, route) => {
   let inst = S.instances.find((i) => i.id === route.id);
   if (!inst) { go("instances"); return null; }
@@ -100,13 +114,28 @@ register("instance", (main, route) => {
       } catch (e) { toastError(e); }
     }
 
+    let meta = {};
+    let seq = 0;
     async function load() {
+      const my = ++seq;
       try { items = await call("list_content", { id: inst.id, kind }); } catch (e) { toastError(e); items = []; }
       fill();
+      // Names and icons: first from the files themselves, then from Modrinth.
+      for (const remote of [false, true]) {
+        try {
+          const m = await call("content_meta", { id: inst.id, kind, remote });
+          if (my !== seq) return;
+          if (m) { meta = m; fill(); }
+        } catch { /* keep what's shown */ }
+      }
     }
 
+    const nameOf = (i) => (meta[i.file_name]?.title || i.display_name);
+
     function fill() {
-      const shown = items.filter((i) => !filter || i.display_name.toLowerCase().includes(filter));
+      const shown = items
+        .filter((i) => !filter || i.display_name.toLowerCase().includes(filter) || nameOf(i).toLowerCase().includes(filter))
+        .sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: "base" }));
       if (!items.length) {
         list.replaceChildren(h("div.empty",
           h("h2", `No ${c.label.toLowerCase()} yet`),
@@ -116,21 +145,24 @@ register("instance", (main, route) => {
       const on = items.filter((i) => i.enabled).length;
       list.replaceChildren(
         h("p.small.muted", { style: { marginBottom: "8px" } }, `${items.length} installed, ${on} turned on`),
-        h("div.list", shown.map((item) => {
-          const row = h("div.list-row" + (item.enabled ? "" : ".off"),
-            switchEl(item.enabled, async (v) => {
-              try {
-                item.file_name = await call("set_content_enabled", { id: inst.id, kind, file: item.file_name, enabled: v });
-                item.enabled = v;
-                row.classList.toggle("off", !v);
-              } catch (e) { toastError(e); load(); }
-            }, `Turn ${item.display_name} on or off`),
-            h("span.name", { title: item.display_name }, item.display_name),
-            h("span.small.muted", fmtBytes(item.size)),
-            h("button.btn.small.ghost.icon.danger", { "aria-label": `Delete ${item.display_name}`, title: "Delete", onclick: async () => {
-              if (!(await confirmDialog(`Delete ${item.display_name}?`, "The file will be removed from this instance.", "Delete"))) return;
-              try { await call("delete_content", { id: inst.id, kind, file: item.file_name }); load(); } catch (e) { toastError(e); }
-            } }, svg(I.trash)));
+        h("div.list.mod-list", shown.map((item) => {
+          const row = contentRow(item, meta[item.file_name], {
+            after: [
+              h("span.small.muted.size", fmtBytes(item.size)),
+              switchEl(item.enabled, async (v) => {
+                try {
+                  const old = item.file_name;
+                  item.file_name = await call("set_content_enabled", { id: inst.id, kind, file: old, enabled: v });
+                  if (meta[old]) meta[item.file_name] = meta[old];
+                  item.enabled = v;
+                  row.classList.toggle("off", !v);
+                } catch (e) { toastError(e); load(); }
+              }, `Turn ${nameOf(item)} on or off`),
+              h("button.btn.small.ghost.icon.danger", { "aria-label": `Delete ${nameOf(item)}`, title: "Delete", onclick: async () => {
+                if (!(await confirmDialog(`Delete ${nameOf(item)}?`, "The file will be removed from this instance.", "Delete"))) return;
+                try { await call("delete_content", { id: inst.id, kind, file: item.file_name }); load(); } catch (e) { toastError(e); }
+              } }, svg(I.trash))],
+          });
           return row;
         })));
     }

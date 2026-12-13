@@ -96,6 +96,48 @@ pub struct SearchQuery {
     pub sort: Option<String>,
     pub offset: u32,
     pub limit: u32,
+    /// Modrinth categories that must all match (e.g. `decoration`, `optimization`).
+    #[serde(default)]
+    pub categories: Vec<String>,
+    /// A ready-made filter: `builders` (blocks, decor and building tools),
+    /// `builders-blocks` or `builders-tools`.
+    #[serde(default)]
+    pub preset: Option<String>,
+}
+
+/// Building tools that Modrinth files under utility or equipment rather than decoration.
+/// Slugs; ones that don't exist are skipped.
+pub const BUILDER_TOOLS: &[&str] = &[
+    "worldedit", "worldedit-cui", "axiom", "axis", "litematica", "litematica-printer-easyplace-extension",
+    "effortless-building", "building-wands", "chais-build-tools", "jakes-build-tools", "rts-building-build-from-above",
+    "tweakeroo", "freecam", "scroll-for-worldedit", "worldedit-items", "wectools", "schematic-placer",
+    "accurate-block-placement", "accurateplacement",
+];
+
+static BUILDER_TOOL_IDS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
+
+async fn builder_tool_ids(client: &reqwest::Client) -> Result<Vec<String>> {
+    if let Some(ids) = BUILDER_TOOL_IDS.lock().unwrap().clone() {
+        return Ok(ids);
+    }
+    let ids: Vec<String> = projects(client, BUILDER_TOOLS).await?.into_iter().filter(|p| p.project_type == "mod").map(|p| p.id).collect();
+    *BUILDER_TOOL_IDS.lock().unwrap() = Some(ids.clone());
+    Ok(ids)
+}
+
+/// Facet groups for a preset (each inner list is OR, groups are AND).
+async fn preset_facets(client: &reqwest::Client, preset: &str) -> Result<Vec<Vec<String>>> {
+    let tools = || async { Ok::<_, Error>(builder_tool_ids(client).await?.into_iter().map(|id| format!("project_id:{id}")).collect::<Vec<_>>()) };
+    Ok(match preset {
+        "builders" => {
+            let mut g = vec!["categories:decoration".to_string()];
+            g.extend(tools().await?);
+            vec![g]
+        }
+        "builders-blocks" => vec![vec!["categories:decoration".into()]],
+        "builders-tools" => vec![tools().await?],
+        _ => vec![],
+    })
 }
 
 pub async fn search(client: &reqwest::Client, q: &SearchQuery) -> Result<SearchResult> {
@@ -111,6 +153,12 @@ pub async fn search(client: &reqwest::Client, q: &SearchQuery) -> Result<SearchR
         // Packs Aurora can install.
         let l = q.loader.clone().unwrap_or_else(|| "fabric,quilt,forge,neoforge".into());
         facets.push(l.split(',').map(|x| format!("categories:{}", x.trim())).collect());
+    }
+    for c in &q.categories {
+        facets.push(vec![format!("categories:{c}")]);
+    }
+    if let Some(p) = q.preset.as_deref().filter(|_| q.project_type == "mod") {
+        facets.extend(preset_facets(client, p).await?);
     }
     let facets = serde_json::to_string(&facets)?;
     let url = format!(
