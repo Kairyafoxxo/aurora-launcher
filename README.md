@@ -63,10 +63,11 @@ Aurora Client is a Fabric mod that ships inside the launcher. Turn it on per ins
 
 **In game**
 
-- **Right Shift** opens Aurora settings, with tabs for HUD, Features, Chat, Crosshair, Waypoints, Cape and Theme.
+- **Right Shift** opens Aurora settings, with tabs for HUD, Features, PvP, Visuals, Chat, Crosshair, Map, Waypoints, Cape and Theme.
 - **C** zooms (hold). Zoom level and smooth zoom are in settings.
 - **V** toggles sprint and **G** toggles sneak, once they're turned on in settings.
 - **B** drops a waypoint where you're standing.
+- **M** opens the world map; **Z** changes the minimap zoom.
 - **Left Alt** (hold) is freelook, once it's turned on in settings.
 - All of these keys can be changed in Minecraft's Controls settings, under "Aurora Client".
 
@@ -78,8 +79,10 @@ Aurora Client is a Fabric mod that ships inside the launcher. Turn it on per ins
 - Visuals: hide the pumpkin overlay, vignette, portal swirl (26.4), boss bar, scoreboard and titles (26.4); no hurt camera; low fire.
 - Death waypoints mark where you last died in each dimension.
 - Friends, messages and cosmetics other players can see come from Essential, which you can add as a curated category on 26.4 (Essential needs Forge on 1.8.9).
-- Minimap: a top-down map of the blocks around you with your waypoints on it. Zoom is in settings.
-- Waypoints: press **B** to drop one; rename, recolor, hide or delete them on the Waypoints tab. They're saved per world or server and per dimension, and show on the compass and minimap.
+- Minimap, in the style of Xaero's: square or round, turning with you or north-up, three sizes and five zoom levels. Slopes are lit like terrain, water shows its depth, grass, leaves and water take their biome's color, and in the Nether it shows the floor around you instead of the roof. Compass letters sit on the edge, with coordinates and biome underneath.
+- World map (**M**): everything you've explored in the current dimension. Drag to move, scroll to zoom around the cursor, right-click to add a waypoint. Explored areas are saved, so the map remembers them between sessions.
+- Both maps show players as their skin's head and mobs as their face (cut from the game's own mob textures), with names above them. Choose which kinds show and whose names appear on the Map tab.
+- Waypoints: press **B** to drop one; rename, recolor, hide or delete them on the Waypoints tab. They're saved with each world (inside a singleplayer world's own save folder, or per server) and per dimension, so a new world never shows another world's waypoints, even one with the same name. They show on the compass, minimap and world map.
 - Custom crosshair: cross, dot, cross with dot, T or square, with size, gap, thickness, color and outline. Replaces the vanilla crosshair in first person.
 - Chat: timestamps (12 or 24 hour) and repeat handling. On 1.8.9, a message repeated within a minute collapses into one line with a count, like "(x3)". On 26.4, repeats are hidden instead.
 - Capes: five Aurora capes (Aurora, Prism, Ember, Frost, Verdant) or your own image, set in the launcher under Settings → Aurora Client. Capes are drawn only in your game: other players don't see them.
