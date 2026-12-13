@@ -206,6 +206,11 @@ struct RemoteProject {
 /// Like [`local`], and also asks Modrinth about files it hasn't checked yet.
 /// If Modrinth can't be reached, returns what's known locally.
 pub async fn identify(paths: &Paths, client: &reqwest::Client, id: &str, kind: &str) -> Result<HashMap<String, FileMeta>> {
+    Ok(identify_files(paths, client, id, kind).await?.into_iter().map(|(n, _, m)| (n, m)).collect())
+}
+
+/// Like [`identify`], as (file name, SHA-1, what's known) for each file.
+pub async fn identify_files(paths: &Paths, client: &reqwest::Client, id: &str, kind: &str) -> Result<Vec<(String, String, FileMeta)>> {
     let (paths2, id2, kind2) = (paths.clone(), id.to_string(), kind.to_string());
     let (mut cache, files) = tokio::task::spawn_blocking(move || {
         let mut cache = load_cache(&paths2, &id2);
@@ -246,7 +251,7 @@ pub async fn identify(paths: &Paths, client: &reqwest::Client, id: &str, kind: &
         }
     }
     save_cache(paths, id, &cache);
-    Ok(files.into_iter().filter_map(|(n, s)| Some((n, cache.meta.get(&s)?.clone()))).collect())
+    Ok(files.into_iter().filter_map(|(n, s)| { let m = cache.meta.get(&s)?.clone(); Some((n, s, m)) }).collect())
 }
 
 /// SHA-1 to (version, project) for every hash Modrinth knows.

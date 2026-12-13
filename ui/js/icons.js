@@ -35,6 +35,8 @@ export const I = {
   file: s(`<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8Z"/><path d="M14 3v5h5"/>`),
   bricks: s(`<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9.3h18M3 14.7h18M9 4v5.3M15 4v5.3M12 9.3v5.4M6 9.3v5.4M18 9.3v5.4M9 14.7V20M15 14.7V20"/>`),
   hammer: s(`<path d="m14 12-8.5 8.5a2.1 2.1 0 0 1-3-3L11 9"/><path d="m15 13 6-6-3-3-2 1-3-2-3 3 2 3-1 2Z"/>`),
+  refresh: s(`<path d="M20 11a8 8 0 0 0-14.9-3.9L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.9 3.9l1.1-1.4"/><path d="M20 20v-4.5h-4.5"/>`),
+  arrowUp: s(`<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>`),
   check: s(`<path d="m5 12 5 5 9-10"/>`),
   logo: `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><rect width="8" height="8" fill="#7a8087"/><rect x="0" y="0" width="3" height="3" fill="#959ba1"/><rect x="5" y="1" width="3" height="2" fill="#666c72"/><rect x="2" y="5" width="4" height="3" fill="#8b9197"/><rect x="4" y="3" width="1" height="1" fill="var(--accent)"/><rect x="1" y="4" width="1" height="1" fill="var(--accent)"/><rect x="6" y="5" width="1" height="1" fill="var(--accent)"/></svg>`,
 };

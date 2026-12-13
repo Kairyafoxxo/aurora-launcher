@@ -15,6 +15,16 @@ const CONTENT = {
 
 export const instanceState = { id: null, tab: null };
 
+/** Version numbers like "mc1.21.1-0.6.5-fabric" shortened for a button: drops the Minecraft version and loader. */
+function shortVer(v, mc) {
+  const esc = mc.replace(/\./g, "\\.");
+  const t = v.replace(new RegExp(`(?:^|[-+_ ])(?:mc)?${esc}(?=$|[-+_ ])|^(?:mc)?${esc}[-+_ ]`, "gi"), "")
+    .replace(/(?:^|[-+_ ])mc\d+\.\d+(?:\.\d+)?(?=$|[-+_ ])/gi, "")
+    .replace(/(?:^|[-+_ ])(fabric|quilt|forge|neoforge)(?=$|[-+_ ])/gi, "")
+    .replace(/^[-+_ ]+|[-+_ ]+$/g, "").replace(/^v(?=\d)/, "");
+  return t.length > 18 ? t.slice(0, 17) + "…" : t || v;
+}
+
 /** Icon, name and file details for a mod / pack file. `meta` comes from `content_meta`. */
 export function contentRow(file, meta = {}, extra = {}) {
   const name = meta.title || file.display_name.replace(/\.(jar|zip)$/i, "");
@@ -95,10 +105,15 @@ register("instance", (main, route) => {
     let filter = "";
     const search = h("input.input", { type: "search", placeholder: `Filter ${c.label.toLowerCase()}`, "aria-label": "Filter", oninput: (e) => { filter = e.target.value.toLowerCase(); fill(); } });
     let items = [];
+    // Updates from Modrinth, by file name. `checking`/`updating` drive the buttons.
+    let updates = {};
+    let checked = false, checking = false, updating = null;
+    const updBtn = h("button.btn", { onclick: () => checkUpdates(true) });
 
     panel.replaceChildren(
       h("div.row", { style: { marginBottom: "14px" } },
         h("div.search.grow", svg(I.browse), search),
+        updBtn,
         h("button.btn", { onclick: () => call("open_folder", { instance: inst.id, sub: kind }).catch(toastError) }, svg(I.folder), "Folder"),
         h("button.btn", { onclick: addFiles }, svg(I.file), "Add files"),
         h("button.btn.primary", { onclick: () => go("browse", { type: c.modrinth, target: inst.id }) }, svg(I.download), `Get ${c.label.toLowerCase()}`)),
@@ -128,6 +143,63 @@ register("instance", (main, route) => {
           if (m) { meta = m; fill(); }
         } catch { /* keep what's shown */ }
       }
+      if (my === seq && items.length) checkUpdates(false);
+    }
+
+    function drawUpdBtn() {
+      updBtn.disabled = checking || !!updating;
+      updBtn.replaceChildren(checking ? h("span.spin.small") : svg(I.refresh), checking ? "Checking…" : "Check for updates");
+    }
+
+    async function checkUpdates(byHand) {
+      if (checking || updating) return;
+      checking = true; drawUpdBtn();
+      try {
+        const list = await call("check_content_updates", { id: inst.id, kind });
+        updates = Object.fromEntries(list.map((u) => [u.file_name, u]));
+        checked = true;
+        if (byHand && !list.length) toast(`All ${c.label.toLowerCase()} are up to date`);
+      } catch (e) {
+        if (byHand) toastError(e);
+      }
+      checking = false; drawUpdBtn(); fill();
+    }
+
+    async function runUpdates(files) {
+      if (updating) return;
+      updating = files.length ? new Set(files) : new Set(Object.keys(updates));
+      drawUpdBtn(); fill();
+      try {
+        const done = await call("apply_content_updates", { id: inst.id, kind, files });
+        toast(done.length === 1 ? `Updated ${done[0]}` : `Updated ${done.length} ${c.label.toLowerCase()}`);
+      } catch (e) { toastError(e); }
+      updating = null; updates = {}; checked = false;
+      drawUpdBtn();
+      load();
+    }
+
+    function updateBanner() {
+      const ups = Object.values(updates);
+      if (!ups.length) return null;
+      const all = updating && updating.size === ups.length;
+      return h("div.update-banner",
+        h("div.update-badge", svg(I.arrowUp)),
+        h("div.grow", h("strong", `${ups.length} ${ups.length === 1 ? "update" : "updates"} available`),
+          h("span.small.muted", `Newest versions for Minecraft ${inst.mc_version}. Turned-off ${c.label.toLowerCase()} stay off.`)),
+        h("button.btn.primary", { disabled: !!updating, onclick: () => runUpdates([]) },
+          all ? h("span.spin.small") : svg(I.download), all ? "Updating…" : "Update all"));
+    }
+
+    function updateButton(item) {
+      const u = updates[item.file_name];
+      if (!u) return null;
+      const busy = updating?.has(item.file_name);
+      const pre = u.version_type && u.version_type !== "release" && !u.version_number.toLowerCase().includes(u.version_type) ? ` (${u.version_type})` : "";
+      return h("button.btn.small.update-btn", {
+        disabled: !!updating,
+        title: `${u.current_version ? u.current_version + " to " : ""}${u.version_number}${pre}\n${u.new_file}`,
+        onclick: () => runUpdates([item.file_name]),
+      }, busy ? h("span.spin.small") : svg(I.arrowUp), busy ? "Updating…" : `Update to ${shortVer(u.version_number, inst.mc_version)}${pre}`);
     }
 
     const nameOf = (i) => (meta[i.file_name]?.title || i.display_name);
@@ -143,17 +215,22 @@ register("instance", (main, route) => {
         return;
       }
       const on = items.filter((i) => i.enabled).length;
+      const nUp = Object.keys(updates).length;
       list.replaceChildren(
-        h("p.small.muted", { style: { marginBottom: "8px" } }, `${items.length} installed, ${on} turned on`),
+        updateBanner(),
+        h("p.small.muted", { style: { marginBottom: "8px" } }, `${items.length} installed, ${on} turned on`
+          + (checked && !nUp ? ". All up to date." : "")),
         h("div.list.mod-list", shown.map((item) => {
           const row = contentRow(item, meta[item.file_name], {
             after: [
+              updateButton(item),
               h("span.small.muted.size", fmtBytes(item.size)),
               switchEl(item.enabled, async (v) => {
                 try {
                   const old = item.file_name;
                   item.file_name = await call("set_content_enabled", { id: inst.id, kind, file: old, enabled: v });
                   if (meta[old]) meta[item.file_name] = meta[old];
+                  if (updates[old]) { updates[item.file_name] = { ...updates[old], file_name: item.file_name }; delete updates[old]; }
                   item.enabled = v;
                   row.classList.toggle("off", !v);
                 } catch (e) { toastError(e); load(); }
@@ -166,6 +243,7 @@ register("instance", (main, route) => {
           return row;
         })));
     }
+    drawUpdBtn();
     load();
     panel.reload = load;
   }

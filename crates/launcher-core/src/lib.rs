@@ -23,6 +23,7 @@ pub mod modrinth;
 pub mod mojang;
 pub mod mrpack;
 pub mod paths;
+pub mod updates;
 pub mod progress;
 pub mod rules;
 pub mod servers;

@@ -17,6 +17,7 @@ A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust an
 - **Settings search**: find any launcher setting by typing.
 - **Modrinth browser**: search mods, modpacks, resource packs and shaders. Results are filtered to the target instance's Minecraft version. Required dependencies install automatically; pick older versions from the Versions list. Filter by Modrinth's categories, or use **For builders**: a hand-picked list of 44 building mods in five groups (tools like Axiom and WorldEdit, schematics like Litematica, building blocks, Macaw's mods, and furniture like Handcrafted). The list is `BUILDER_GROUPS` in `crates/launcher-core/src/modrinth.rs`. Results you already have are marked Installed, even ones that came from a modpack or were added by hand, and the page lists what's already in the instance.
 - **Mod lists with icons**: an instance's mods, resource packs and shaders show their real names, icons and versions. Aurora reads them from each file and matches the file's hash on Modrinth, and caches the result.
+- **Updates for mods and packs**: each mods, resource packs and shaders tab checks Modrinth for newer versions for the instance's Minecraft version and loader, including files from modpacks or added by hand. Update one, or all at once; new files are downloaded and verified before the old ones are replaced, and turned-off files stay off.
 - **Mod management**: turn mods, resource packs and shaders on or off, delete them, or drop `.jar`/`.zip` files onto an instance.
 - **Per-instance settings**: memory, Java path, JVM arguments, game arguments, window size, fullscreen, Minecraft and loader version.
 - **Automatic Java**: downloads the exact Java runtime each Minecraft version asks for (Mojang's runtimes, with Adoptium as a fallback, e.g. for Linux on ARM). Or point at your own.
@@ -178,6 +179,7 @@ crates/launcher-core/   Rust library, no Tauri dependency (installs, launches, a
   src/mrpack.rs         .mrpack import
   src/modrinth.rs       search and install
   src/content_meta.rs   names, icons and Modrinth projects for files in an instance
+  src/updates.rs        update checks and updates for mods, resource packs and shaders
   src/client.rs         Aurora Client: bundled mod install, theme sync, curated pack
 src-tauri/              the desktop app: commands the UI calls, events, window
   resources/client/     bundled Aurora Client jars (filled by the workflow)

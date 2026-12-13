@@ -9,7 +9,7 @@ use launcher_core::launch::{self, LaunchOptions};
 use launcher_core::modrinth::{self, SearchQuery, SearchResult, Version};
 use launcher_core::mrpack::{self, PackSummary};
 use launcher_core::settings::{self, Settings};
-use launcher_core::{auth, backups, client, content_meta, crash, curseforge, fabric, forge, install, servers, Error, Result};
+use launcher_core::{auth, backups, client, content_meta, crash, updates, curseforge, fabric, forge, install, servers, Error, Result};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -501,6 +501,25 @@ pub async fn installed_projects(state: State<'_, AppState>, instance: String, pr
     ids.sort();
     ids.dedup();
     Ok(ids)
+}
+
+/// Files in an instance folder (mods, resourcepacks, shaderpacks) with a newer version on Modrinth.
+#[tauri::command]
+pub async fn check_content_updates(state: State<'_, AppState>, id: String, kind: String) -> R<Vec<updates::ContentUpdate>> {
+    let i = instances::get(&state.paths, &id)?;
+    updates::check(&state.paths, &state.http, &i, &kind).await
+}
+
+/// Updates the given files, or every file with an update when `files` is empty.
+#[tauri::command]
+pub async fn apply_content_updates(app: AppHandle, state: State<'_, AppState>, id: String, kind: String, files: Vec<String>) -> R<Vec<String>> {
+    let i = instances::get(&state.paths, &id)?;
+    let rep = reporter(&app, format!("update:{id}:{kind}"));
+    let r = updates::apply(&state.paths, &state.http, &i, &kind, &files, &rep).await;
+    if let Err(e) = &r {
+        rep.finish(&format!("Update failed: {e}"));
+    }
+    r
 }
 
 /// Name, icon and Modrinth project for each file in a content folder, by file name.
