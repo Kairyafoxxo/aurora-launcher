@@ -2,6 +2,7 @@
 
 import { call } from "./lib.js";
 import { S, setArt, activeInstance } from "./store.js";
+import { setStarMotion, refreshStarColors } from "./starfield.js";
 
 function luminance(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -19,7 +20,8 @@ let bgName = null;
 
 export async function applyTheme(theme) {
   const root = document.documentElement;
-  root.dataset.preset = ["aurora", "midnight", "deepslate"].includes(theme.preset) ? theme.preset : "aurora";
+  // "aurora" was the old default; it's Space now.
+  root.dataset.preset = ["space", "midnight", "deepslate"].includes(theme.preset) ? theme.preset : "space";
   const mode = theme.mode === "system" ? (darkQuery.matches ? "dark" : "light") : theme.mode === "light" ? "light" : "dark";
   root.dataset.mode = mode;
   root.dataset.bevels = String(!!theme.bevels);
@@ -27,14 +29,14 @@ export async function applyTheme(theme) {
   root.dataset.artPages = String(theme.art_on_pages !== false);
   root.dataset.font = theme.font === "system" ? "system" : "display";
   if (theme.font && !["display", "system"].includes(theme.font)) {
-    root.style.setProperty("--font", `"${theme.font.replace(/"/g, "")}", "Poppins", system-ui, sans-serif`);
+    root.style.setProperty("--font", `"${theme.font.replace(/"/g, "")}", "Manrope", system-ui, sans-serif`);
   } else {
     root.style.removeProperty("--font");
   }
 
-  const accent = /^#[0-9a-f]{6}$/i.test(theme.accent) ? theme.accent : "#3b5bff";
+  const accent = /^#[0-9a-f]{6}$/i.test(theme.accent) ? theme.accent : "#7c8bff";
   root.style.setProperty("--accent", accent);
-  root.style.setProperty("--on-accent", luminance(accent) > 0.4 ? "#0b0d16" : "#ffffff");
+  root.style.setProperty("--on-accent", luminance(accent) > 0.28 ? "#0b0d16" : "#ffffff");
   root.style.setProperty("--radius", `${theme.radius ?? 12}px`);
   root.style.setProperty("--bg-dim", String(Math.min(90, theme.background_dim ?? 20) / 100));
   root.style.setProperty("--bg-blur", `${theme.background_blur ?? 0}px`);
@@ -51,17 +53,20 @@ export async function applyTheme(theme) {
   setArt(activeInstance());
 
   document.getElementById("custom-css").textContent = theme.custom_css || "";
+  setStarMotion(theme.moving_stars !== false);
+  refreshStarColors();
 }
 
 darkQuery.addEventListener("change", () => S.settings && S.settings.theme.mode === "system" && applyTheme(S.settings.theme));
 
 export const PRESETS = [
-  ["aurora", "Aurora", ["#11171c", "#1a2229", "#d5dbff"]],
+  ["space", "Space", ["#04050a", "#121625", "#e7eaf6"]],
   ["midnight", "Midnight", ["#000000", "#121216", "#ececf1"]],
   ["deepslate", "Deepslate", ["#1b1f24", "#2d343c", "#e9ecef"]],
 ];
 
 export const ACCENTS = [
+  ["Starlight", "#7c8bff"],
   ["Blue", "#3b5bff"],
   ["Aurora green", "#2fd39a"],
   ["Violet", "#8b5cf6"],

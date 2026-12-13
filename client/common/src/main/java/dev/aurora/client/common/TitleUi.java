@@ -9,17 +9,14 @@ public final class TitleUi {
 		final Host host = core.host;
 		ui.begin(c, mouseX, mouseY, core.accent());
 
-		c.sprite(Sprites.TITLE_BACKGROUND, 0, 0, sw, sh);
-		// Darken the left and bottom so text stays readable, like the launcher's Home.
-		c.gradientH(0, 0, Math.max(1, sw * 3 / 5), sh, 0xB3000000, 0x00000000);
-		c.gradientV(0, sh * 3 / 5, sw, sh, 0x00000000, 0x99000000);
-		c.gradientV(0, 0, sw, 40, 0x66000000, 0x00000000);
+		paintSky(c, sw, sh, mouseX, mouseY, core.accent());
 
 		// Top bar
 		c.sprite(Sprites.LOGO, 14, 12, 16, 16);
-		c.text("Aurora", 36, 16, Colors.WHITE, true);
+		c.text("Aurora", 36, 16, Colors.WHITE, false);
 		String right = "Minecraft " + mcVersion;
-		c.text(right, sw - 14 - c.textWidth(right), 16, 0xBFFFFFFF, true);
+		c.text(right, sw - 14 - c.textWidth(right), 16, Colors.MUTED, false);
+		c.fill(14, 38, sw - 14, 39, Colors.BORDER);
 
 		// Hero
 		int x = Math.max(24, sw / 16);
@@ -29,11 +26,15 @@ public final class TitleUi {
 		int y = Math.max(44, (sh - blockH) / 2 + 10);
 
 		c.pushScale(3f);
-		c.text("Aurora", Math.round(x / 3f), Math.round(y / 3f), Colors.WHITE, true);
+		c.text("Aurora", Math.round(x / 3f), Math.round(y / 3f), Colors.WHITE, false);
 		c.popScale();
-		y += 32;
-		c.text("Minecraft " + mcVersion + " with Aurora Client", x, y, 0xC0FFFFFF, true);
-		y += 18;
+		y += 30;
+		// a thin line that glows in the accent color
+		c.fill(x, y, x + 46, y + 1, core.accent());
+		c.fill(x, y + 1, x + 46, y + 2, Colors.withAlpha(core.accent(), 0x40));
+		y += 8;
+		c.text("Minecraft " + mcVersion + " with Aurora Client", x, y, Colors.MUTED, false);
+		y += 20;
 
 		ui.button("Singleplayer", x, y, bw, bh, Ui.PRIMARY, new Runnable() {
 			public void run() {
@@ -75,8 +76,27 @@ public final class TitleUi {
 		});
 
 		String legal = "Copyright Mojang AB. Do not distribute!";
-		c.text(legal, sw - c.textWidth(legal) - 4, sh - c.fontHeight() - 3, 0x99FFFFFF, false);
-		c.text("Aurora Client", 4, sh - c.fontHeight() - 3, 0x99FFFFFF, false);
+		c.text(legal, sw - c.textWidth(legal) - 4, sh - c.fontHeight() - 3, 0x80FFFFFF, false);
+		c.text("Aurora Client", 4, sh - c.fontHeight() - 3, 0x80FFFFFF, false);
+	}
+
+	/**
+	 * Deep space: the void, the moving starfield, then the planet rising in the
+	 * bottom-right (kept at its own proportions), and shade on the left for the text.
+	 */
+	public static void paintSky(Canvas c, int sw, int sh, int mouseX, int mouseY, int accent) {
+		c.fill(0, 0, sw, sh, Colors.PAGE);
+		AuroraCore core = AuroraCore.get();
+		if (core != null) core.stars.draw(c, sw, sh, mouseX, mouseY, accent);
+		// The image is 16:9; cover the screen without stretching, anchored bottom-right.
+		int pw = sw, ph = sw * 9 / 16;
+		if (ph < sh) {
+			ph = sh;
+			pw = sh * 16 / 9;
+		}
+		c.sprite(Sprites.TITLE_BACKGROUND, sw - pw, sh - ph, pw, ph);
+		c.gradientH(0, 0, Math.max(1, sw / 2), sh, 0x9904050A, 0x0004050A);
+		c.gradientV(0, sh * 3 / 4, sw, sh, 0x0004050A, 0x8004050A);
 	}
 
 	public boolean click(double mx, double my) {

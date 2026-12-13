@@ -2,12 +2,16 @@ package dev.aurora.client.common;
 
 public final class Colors {
 	public static final int WHITE = 0xFFFFFFFF;
-	public static final int TEXT = 0xFFD5DBFF;
-	public static final int MUTED = 0xFF8A8FA3;
-	public static final int PAGE = 0xFF11171C;
-	public static final int CARD = 0xFF1A2229;
-	public static final int BORDER = 0x1AFFFFFF;
-	public static final int DEFAULT_ACCENT = 0xFF3B5BFF;
+	public static final int TEXT = 0xFFE7EAF6;
+	public static final int MUTED = 0xFF7D84A3;
+	/** Space palette: near-black void, glass panels, cool hairlines. */
+	public static final int PAGE = 0xFF04050A;
+	public static final int CARD = 0xFF0E1220;
+	public static final int GLASS = 0xE6080A14;
+	public static final int HUD_GLASS = 0xA6070912;
+	public static final int BORDER = 0x1FAABAFF;
+	public static final int BORDER_HOVER = 0x40AABAFF;
+	public static final int DEFAULT_ACCENT = 0xFF7C8BFF;
 	public static final int GOOD = 0xFF4ADE80;
 	public static final int WARN = 0xFFF5C451;
 	public static final int BAD = 0xFFFF6B6B;
@@ -38,6 +42,17 @@ public final class Colors {
 		} catch (NumberFormatException e) {
 			return fallback;
 		}
+	}
+
+	/** Text color that reads on top of a fill: near-black on light colors, white on dark. */
+	public static int onColor(int argb) {
+		double l = 0.2126 * lin((argb >> 16) & 255) + 0.7152 * lin((argb >> 8) & 255) + 0.0722 * lin(argb & 255);
+		return l > 0.28 ? 0xFF0B0D16 : WHITE;
+	}
+
+	private static double lin(int c) {
+		double v = c / 255.0;
+		return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
 	}
 
 	public static String toHex(int argb) {

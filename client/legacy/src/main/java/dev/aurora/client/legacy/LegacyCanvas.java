@@ -40,6 +40,7 @@ final class LegacyCanvas implements Canvas {
 	@Override
 	public void sprite(String name, int x, int y, int width, int height) {
 		GlStateManager.enableBlend();
+		GlStateManager.blendFuncSeparate(770, 771, 1, 0); // standard alpha blending
 		GlStateManager.color(1f, 1f, 1f, 1f);
 		client.getTextureManager().bindTexture(new Identifier("aurora", "textures/gui/" + name + ".png"));
 		DrawableHelper.drawTexture(x, y, 0f, 0f, width, height, (float) width, (float) height);

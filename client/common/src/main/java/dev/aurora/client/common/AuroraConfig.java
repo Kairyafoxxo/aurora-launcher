@@ -123,7 +123,7 @@ public final class AuroraConfig {
 	public boolean customMenus = true;
 
 	public boolean useLauncherAccent = true;
-	public String accent = "#3b5bff";
+	public String accent = "#7c8bff";
 
 	/** Gamma before fullbright changed it, so it can be put back after a crash. */
 	public Double savedGamma = null;
@@ -195,6 +195,8 @@ public final class AuroraConfig {
 					if (c.pvp == null) c.pvp = new Pvp();
 					if (c.pvp.autoGGMessage == null || c.pvp.autoGGMessage.trim().isEmpty()) c.pvp.autoGGMessage = "gg";
 					if (c.visuals == null) c.visuals = new Visuals();
+					// The space makeover changed the default accent; keep colors players picked themselves.
+					if ("#3b5bff".equalsIgnoreCase(c.accent)) c.accent = "#7c8bff";
 					if (c.chat == null) c.chat = new Chat();
 					if (c.waypoints == null) c.waypoints = new LinkedHashMap<String, java.util.List<Waypoint>>();
 					if (c.cape == null) c.cape = "none";

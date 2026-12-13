@@ -65,23 +65,49 @@ public final class Ui {
 
 	public void button(String label, int x, int y, int w, int h, int style, Runnable action) {
 		boolean hov = hovered(x, y, w, h);
-		int bg, fg = Colors.WHITE;
+		int bg, fg = Colors.WHITE, line;
 		switch (style) {
-			case PRIMARY: bg = hov ? Colors.mix(accent, 0xFF000000, 0.13f) : accent; break;
-			case GHOST: bg = hov ? 0x22FFFFFF : 0x00000000; fg = hov ? Colors.WHITE : Colors.TEXT; break;
-			case ON_ART: bg = hov ? 0x40FFFFFF : 0x26FFFFFF; break;
-			default: bg = hov ? 0xFF222C35 : Colors.CARD; fg = Colors.TEXT; break;
+			case PRIMARY:
+				bg = hov ? Colors.mix(accent, 0xFFFFFFFF, 0.12f) : accent;
+				fg = Colors.onColor(bg);
+				line = 0;
+				if (hov) glow(x, y, w, h, accent);
+				break;
+			case GHOST:
+				bg = hov ? 0x14FFFFFF : 0x00000000;
+				fg = hov ? Colors.WHITE : Colors.TEXT;
+				line = 0;
+				break;
+			case ON_ART:
+				bg = hov ? 0x8A070912 : 0x52070912;
+				line = hov ? Colors.withAlpha(accent, 0xC0) : 0x33DCE4FF;
+				break;
+			default:
+				bg = hov ? 0xCC141A2E : 0x990E1220;
+				fg = Colors.TEXT;
+				line = hov ? Colors.withAlpha(accent, 0xB0) : Colors.BORDER;
+				break;
 		}
+		if ((style == ON_ART || style == SECONDARY) && hov) glow(x, y, w, h, accent);
 		c.fill(x, y, x + w, y + h, bg);
-		if (style == SECONDARY || style == ON_ART) c.outline(x, y, x + w, y + h, hov ? 0x40FFFFFF : 0x22FFFFFF);
+		if (line != 0) c.outline(x, y, x + w, y + h, line);
 		c.textCentered(label, x + w / 2, y + (h - c.fontHeight()) / 2 + 1, fg, false);
 		region(x, y, w, h, action);
+	}
+
+	/** A soft light around a box: a few fading rings in the accent color. */
+	public void glow(int x, int y, int w, int h, int color) {
+		c.outline(x - 1, y - 1, x + w + 1, y + h + 1, Colors.withAlpha(color, 0x70));
+		c.outline(x - 2, y - 2, x + w + 2, y + h + 2, Colors.withAlpha(color, 0x30));
+		c.outline(x - 3, y - 3, x + w + 3, y + h + 3, Colors.withAlpha(color, 0x12));
 	}
 
 	/** A switch control; returns its width. */
 	public int toggle(boolean on, int x, int y, Runnable action) {
 		int w = 22, h = 12;
-		c.fill(x, y, x + w, y + h, on ? accent : 0xFF3A4450);
+		c.fill(x, y, x + w, y + h, on ? accent : 0xFF1A2034);
+		if (on) glow(x, y, w, h, accent);
+		else c.outline(x, y, x + w, y + h, Colors.BORDER_HOVER);
 		int kx = on ? x + w - 10 : x + 2;
 		c.fill(kx, y + 2, kx + 8, y + h - 2, Colors.WHITE);
 		region(x - 2, y - 2, w + 4, h + 4, action);
@@ -105,8 +131,9 @@ public final class Ui {
 	}
 
 	public void panel(int x, int y, int w, int h) {
-		c.fill(x, y, x + w, y + h, 0xF2151C22);
-		c.outline(x, y, x + w, y + h, 0x1FFFFFFF);
+		c.fill(x, y, x + w, y + h, Colors.GLASS);
+		c.outline(x, y, x + w, y + h, Colors.BORDER);
+		c.fill(x + 1, y + 1, x + w - 1, y + 2, 0x0FFFFFFF); // faint top highlight, like glass
 	}
 
 	/** Pill tabs; returns nothing, calls onPick with the index clicked. */
@@ -127,9 +154,13 @@ public final class Ui {
 			int w = c.textWidth(labels[i]) + pad;
 			boolean sel = i == selected;
 			boolean hov = hovered(tx, y, w, 18);
-			if (sel) c.fill(tx, y, tx + w, y + 18, 0xFF222C35);
-			else if (hov) c.fill(tx, y, tx + w, y + 18, 0x14FFFFFF);
-			if (sel) c.fill(tx + 4, y + 16, tx + w - 4, y + 18, accent);
+			if (hov && !sel) c.fill(tx, y, tx + w, y + 18, 0x0FFFFFFF);
+			if (sel) {
+				// an underline that glows
+				c.fill(tx + 3, y + 15, tx + w - 3, y + 16, Colors.withAlpha(accent, 0x40));
+				c.fill(tx + 3, y + 16, tx + w - 3, y + 17, accent);
+				c.fill(tx + 3, y + 17, tx + w - 3, y + 18, Colors.withAlpha(accent, 0x40));
+			}
 			c.text(labels[i], tx + pad / 2, y + 5, sel ? Colors.WHITE : Colors.MUTED, false);
 			final int idx = i;
 			region(tx, y, w, 18, new Runnable() {

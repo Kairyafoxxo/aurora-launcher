@@ -17,7 +17,9 @@ public final class SettingsUi {
 		final AuroraConfig cfg = core.config;
 		ui.begin(c, mouseX, mouseY, core.accent());
 
-		c.fill(0, 0, sw, sh, 0x8C05080C);
+		// Over the title screen: deep space behind the panel. In a world: dim the game.
+		if (core.state == null || !core.state.inWorld()) TitleUi.paintSky(c, sw, sh, mouseX, mouseY, core.accent());
+		else c.fill(0, 0, sw, sh, 0xA604050A);
 		int w = Math.min(480, sw - 24), h = Math.min(310, sh - 24);
 		int x = (sw - w) / 2, y = (sh - h) / 2;
 		ui.panel(x, y, w, h);

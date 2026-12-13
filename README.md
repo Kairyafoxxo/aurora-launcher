@@ -21,7 +21,8 @@ A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust an
 - **Automatic Java**: downloads the exact Java runtime each Minecraft version asks for (Mojang's runtimes, with Adoptium as a fallback, e.g. for Linux on ARM). Or point at your own.
 - **Accounts**: Microsoft sign-in with a short code (device-code flow, no browser redirect). Offline profiles unlock once a Microsoft account that owns the game is added. Tokens never reach the UI and are redacted from logs.
 - **Live logs**: the game's output in the Logs tab, with warnings and errors highlighted.
-- **Customization**: three palettes (Aurora, Midnight, Deepslate) in dark, light or follow-system mode; 8 accent presets or any color; per-instance banner art or one background image for everything, with dim and blur; art on every page or only Home; corner roundness; compact layout; optional block bevels; Poppins, your system font or any installed font; and a Custom CSS box.
+- **Look**: a deep-space theme. A live starfield sits behind everything, with three depth layers that drift and follow your mouse, twinkling stars and the occasional shooting star (Settings → Appearance → Moving stars, and it holds still if your system asks for reduced motion). Instance art is a generated planet scene, and the text is set in Unbounded and Manrope. Aurora Client's title screen, settings and HUD use the same style.
+- **Customization**: three palettes (Space, Midnight, Deepslate) in dark, light or follow-system mode; 9 accent presets or any color; per-instance banner art or one background image for everything, with dim and blur; art on every page or only Home; corner roundness; compact layout; optional block bevels; Aurora's fonts, your system font or any installed font; and a Custom CSS box.
 
 ## Build and run
 

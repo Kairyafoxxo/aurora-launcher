@@ -39,7 +39,7 @@ public final class HudEditorUi {
 				float sc = core.config.widget(b.id).scale;
 				String label = Hud.title(b.id) + (Math.abs(sc - 1f) > 0.01f ? " " + Math.round(sc * 100) + "%" : "") + (b.enabled ? "" : " (hidden)");
 				int ly = b.y > 12 ? b.y - 11 : b.y + b.h + 2;
-				c.fill(b.x - 1, ly - 1, b.x + c.textWidth(label) + 5, ly + c.fontHeight() + 1, 0xE6151C22);
+				c.fill(b.x - 1, ly - 1, b.x + c.textWidth(label) + 5, ly + c.fontHeight() + 1, Colors.GLASS);
 				c.text(label, b.x + 2, ly, Colors.WHITE, false);
 			}
 		}

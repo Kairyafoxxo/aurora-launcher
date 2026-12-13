@@ -2,32 +2,38 @@
    Every color, radius and font is a CSS variable, so themes and the
    "Custom CSS" box in Settings can restyle anything. */
 
-@font-face { font-family: "Poppins"; font-weight: 400; src: url(fonts/poppins-latin-400-normal.woff2) format("woff2"); }
-@font-face { font-family: "Poppins"; font-weight: 500; src: url(fonts/poppins-latin-500-normal.woff2) format("woff2"); }
-@font-face { font-family: "Poppins"; font-weight: 600; src: url(fonts/poppins-latin-600-normal.woff2) format("woff2"); }
-@font-face { font-family: "Poppins"; font-weight: 700; src: url(fonts/poppins-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 400; font-display: swap; src: url(fonts/manrope-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 500; font-display: swap; src: url(fonts/manrope-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 600; font-display: swap; src: url(fonts/manrope-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 700; font-display: swap; src: url(fonts/manrope-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Unbounded"; font-weight: 400; font-display: swap; src: url(fonts/unbounded-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Unbounded"; font-weight: 500; font-display: swap; src: url(fonts/unbounded-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Unbounded"; font-weight: 600; font-display: swap; src: url(fonts/unbounded-latin-600-normal.woff2) format("woff2"); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
 
 /* ---------- palettes ---------- */
 
-:root, :root[data-preset="aurora"] {
-  --page: #11171c;
-  --page-elevated: #151c22;
-  --card: #1a2229;
-  --component: #1a2229;
-  --border: rgba(255, 255, 255, 0.1);
-  --border-hover: rgba(255, 255, 255, 0.2);
-  --text: #d5dbff;
-  --muted: #757883;
+/* Space (default): near-black void, glass panels with cool hairlines, starlight text. */
+:root, :root[data-preset="space"] {
+  --page: #04050a;
+  --page-elevated: #090b13;
+  --card: #0b0e18;
+  --component: #121625;
+  --glass: rgba(14, 18, 32, 0.58);
+  --border: rgba(170, 186, 255, 0.11);
+  --border-hover: rgba(170, 186, 255, 0.24);
+  --text: #e7eaf6;
+  --muted: #7d84a3;
   --on-art: #ffffff;
-  --on-art-muted: rgba(255, 255, 255, 0.75);
-  --shade: rgba(0, 0, 0, 0.35);
+  --on-art-muted: rgba(231, 234, 246, 0.72);
+  --shade: rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
-:root[data-preset="aurora"][data-mode="light"] {
-  --page: #d0d7f3; --page-elevated: #d9e0f7; --card: #e3eafb; --component: #ebf2ff;
-  --border: rgba(110, 118, 150, 0.3); --border-hover: rgba(80, 90, 130, 0.5);
-  --text: #0b0d16; --muted: #4e5661; --shade: rgba(40, 50, 90, 0.18); color-scheme: light;
+/* Space, light: a pale lunar surface. Stars are hidden in light mode. */
+:root[data-preset="space"][data-mode="light"] {
+  --page: #eceef4; --page-elevated: #f6f7fb; --card: #ffffff; --component: #f1f3f9; --glass: rgba(255, 255, 255, 0.72);
+  --border: rgba(40, 50, 90, 0.12); --border-hover: rgba(40, 50, 90, 0.26);
+  --text: #0c0f1c; --muted: #596079; --shade: rgba(20, 30, 70, 0.12); color-scheme: light;
 }
 :root[data-preset="midnight"] {
   --page: #000000; --page-elevated: #0b0b0e; --card: #121216; --component: #17171c;
@@ -51,7 +57,7 @@
 }
 
 :root {
-  --accent: #3b5bff;
+  --accent: #7c8bff;
   --on-accent: #ffffff;
   --danger: #ff5c5c;
   --ok: #4ade80;
@@ -59,7 +65,9 @@
   --r-sm: calc(var(--radius) * 0.67);
   --r-lg: calc(var(--radius) * 1.33);
   --pad: 1;
-  --font: "Poppins", system-ui, sans-serif;
+  --font: "Manrope", system-ui, sans-serif;
+  --font-display: "Unbounded", "Manrope", system-ui, sans-serif;
+  --glow: color-mix(in srgb, var(--accent) 45%, transparent);
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --art: none;
   --bg-dim: 0.2;
@@ -67,7 +75,8 @@
   --nav-h: 80px;
 }
 :root[data-compact="true"] { --pad: 0.75; }
-:root[data-font="system"] { --font: system-ui, sans-serif; }
+:root[data-font="system"] { --font: system-ui, sans-serif; --font-display: system-ui, sans-serif; }
+:root:not([data-preset="space"]) { --glass: color-mix(in srgb, var(--card) 92%, transparent); }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -505,3 +514,101 @@ body.scrolled:not([data-route="home"]) .navbar {
 @media (max-width: 760px) { .server-card { grid-template-columns: 48px 1fr; } .server-actions { grid-column: 1 / -1; } }
 .input.small { padding: 6px 10px; font-size: 13px; height: auto; }
 .settings-search { width: 260px; }
+
+/* =====================================================================
+   Space design layer: glass panels on the starfield, hairlines, one accent.
+   ===================================================================== */
+
+.stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; width: 100%; height: 100%; }
+:root[data-mode="light"] .stars { display: none; }
+/* Pages other than Home: art stays a faint glow at the top so the stars carry the page. */
+:root[data-preset="space"] body:not([data-route="home"]) .art { opacity: .55; }
+
+h1, .brand, .hero h1, .recent .name, .inst-banner h1, .page-head h1, .modal-head h2 { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.02em; }
+h1 { font-size: 26px; }
+.page-head h1 { font-size: 30px; }
+.page-head p.muted { margin-top: 6px; }
+.brand { font-size: 15px; font-weight: 600; letter-spacing: 0.01em; }
+.brand img { width: 28px; height: 28px; border-radius: 7px; }
+
+/* Navbar: plain text links; the current page gets a thin glowing line. */
+.navbar { border-bottom: 1px solid transparent; transition: border-color .2s, background .2s; }
+body.scrolled .navbar { background: color-mix(in srgb, var(--page) 72%, transparent); backdrop-filter: blur(16px); border-bottom-color: var(--border); }
+.nav-links { gap: 4px; }
+.nav-link { position: relative; height: 38px; padding: 0 16px; border: 0; border-radius: 0; background: none !important; letter-spacing: 0.01em; transition: color .15s; }
+.nav-link::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 12px 1px var(--glow); transform: scaleX(0); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.nav-link[aria-current="page"] { background: none; border: 0; backdrop-filter: none; }
+.nav-link[aria-current="page"]::after { transform: scaleX(1); }
+.nav-link:hover::after { transform: scaleX(.35); }
+.nav-icon { border-radius: 8px; }
+
+/* Glass surfaces */
+.card, .form-section, .list, .result, .panel, .server-card, .empty, .recent.add, .account, .version-row {
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-color: var(--border);
+}
+.modal, .toast, .update-card {
+  background: color-mix(in srgb, var(--page-elevated) 86%, transparent);
+  backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: 0 0 0 1px var(--border), 0 30px 80px -20px rgba(0, 0, 0, .8);
+  border: 0;
+}
+.modal-layer { background: rgba(2, 3, 8, .6); backdrop-filter: blur(6px); }
+
+/* Hover glow: borders brighten to the accent and a soft light spreads out. */
+.card, .result, .server-card, .recent, .form-section { transition: border-color .2s, box-shadow .25s, transform .2s; }
+.card:hover, .result:hover, .server-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent), 0 14px 40px -18px var(--glow);
+}
+.card:hover { transform: translateY(-2px); }
+
+/* Buttons: hairline by default; the primary one glows. */
+.btn { background: color-mix(in srgb, var(--component) 70%, transparent); transition: background .15s, border-color .15s, box-shadow .2s, filter .15s; }
+.btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border-hover)); }
+.btn.primary { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 6px 22px -8px var(--glow); }
+.btn.primary:hover { filter: brightness(1.08); box-shadow: 0 0 0 1px var(--accent), 0 0 28px -2px var(--glow); }
+.btn.on-art { background: rgba(10, 12, 22, .35); border-color: rgba(220, 228, 255, .18); }
+.btn.on-art:hover { background: rgba(10, 12, 22, .55); border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 20px -6px var(--glow); }
+
+.input, select.input, textarea.input { background: rgba(255, 255, 255, .025); }
+:root[data-mode="light"] .input, :root[data-mode="light"] select.input, :root[data-mode="light"] textarea.input { background: #fff; }
+.input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 20px -6px var(--glow); }
+.seg { background: rgba(255, 255, 255, .02); }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.switch input:checked { box-shadow: 0 0 14px -2px var(--glow); }
+.side-nav button[aria-current="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 2px 0 0 var(--accent); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+
+/* Home */
+.hero h1 { font-size: 52px; font-weight: 500; text-shadow: 0 0 40px rgba(0, 0, 0, .6); }
+.hero .sub { font-weight: 500; letter-spacing: 0.01em; margin-top: 10px; }
+.hero .actions { margin-top: 22px; }
+.hero .actions .btn.primary { height: 46px; padding: 0 30px; font-family: var(--font-display); font-weight: 500; font-size: 14px; letter-spacing: 0.04em; }
+body[data-route="home"] .art-fade {
+  background:
+    radial-gradient(110% 80% at 0% 100%, rgba(4, 5, 10, .85) 0%, transparent 60%),
+    linear-gradient(to top, rgba(4, 5, 10, .8) 0%, transparent 42%),
+    linear-gradient(to bottom, rgba(4, 5, 10, .5) 0%, transparent 18%),
+    rgba(4, 5, 10, var(--bg-dim));
+}
+.recent { border-color: rgba(220, 228, 255, .12); box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .8); }
+.recent::before { background: linear-gradient(to top, rgba(4, 5, 10, .88), rgba(4, 5, 10, .15) 62%, transparent); }
+.recent:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); transform: translateY(-3px); }
+.recent[aria-pressed="true"] { border: 1px solid var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 34px -6px var(--glow), 0 20px 50px -20px rgba(0, 0, 0, .8); }
+.recent .name { font-size: 18px; font-weight: 500; }
+
+/* Instance page */
+.inst-banner { border-color: rgba(220, 228, 255, .12); }
+.inst-banner::before { background: linear-gradient(to top, rgba(4, 5, 10, .85), rgba(4, 5, 10, .05) 72%); }
+.inst-banner h1 { font-size: 32px; }
+.console { background: rgba(3, 4, 8, .82); backdrop-filter: blur(10px); }
+.form-section > h2 { font-family: var(--font-display); font-weight: 500; font-size: 14px; letter-spacing: 0.01em; }
+
+/* Tags and badges pick up the accent quietly */
+.tag { background: rgba(255, 255, 255, .03); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .card:hover, .recent:hover { transform: none; }
+}

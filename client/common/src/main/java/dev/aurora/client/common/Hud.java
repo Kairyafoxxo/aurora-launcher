@@ -270,8 +270,14 @@ public final class Hud {
 	}
 
 	private static void panel(Frame f, Canvas c, int x, int y, int w, int h) {
-		if (f.cfg.hudBackground) c.fill(x, y, x + w, y + h, 0xA011171C);
-		if (f.cfg.hudAccentBar) c.fill(x, y, x + 2, y + h, f.accent);
+		if (f.cfg.hudBackground) {
+			c.fill(x, y, x + w, y + h, Colors.HUD_GLASS);
+			c.outline(x, y, x + w, y + h, Colors.BORDER);
+		}
+		if (f.cfg.hudAccentBar) {
+			c.fill(x, y, x + 1, y + h, f.accent);
+			c.fill(x + 1, y, x + 2, y + h, Colors.withAlpha(f.accent, 0x50));
+		}
 	}
 
 	/** Rows of [label, value]; labels muted, values white. */
@@ -339,8 +345,9 @@ public final class Hud {
 	}
 
 	private static void key(Frame f, Canvas c, int x, int y, int w, int h, String label, boolean down, String sub) {
-		c.fill(x, y, x + w, y + h, down ? f.accent : 0xA011171C);
-		int color = down ? Colors.WHITE : Colors.TEXT;
+		c.fill(x, y, x + w, y + h, down ? f.accent : Colors.HUD_GLASS);
+		c.outline(x, y, x + w, y + h, down ? Colors.withAlpha(0xFFFFFFFF, 0x40) : Colors.BORDER);
+		int color = down ? Colors.onColor(f.accent) : Colors.TEXT;
 		if (sub == null) {
 			c.textCentered(label, x + w / 2, y + (h - c.fontHeight()) / 2 + 1, color, f.cfg.hudTextShadow);
 		} else {
@@ -415,7 +422,7 @@ public final class Hud {
 		if (best != null && Math.abs(bestRel) < 30) {
 			String label = best.name + "  " + Math.round(Waypoints.distance(f.s, best)) + "m";
 			int lw = c.textWidth(label) + 8;
-			c.fill(cx - lw / 2, y + h + 2, cx + lw / 2, y + h + 4 + c.fontHeight(), 0xA011171C);
+			c.fill(cx - lw / 2, y + h + 2, cx + lw / 2, y + h + 4 + c.fontHeight(), Colors.HUD_GLASS);
 			c.textCentered(label, cx, y + h + 3, best.color, f.cfg.hudTextShadow);
 			return new int[] {w, h + 4 + c.fontHeight()};
 		}

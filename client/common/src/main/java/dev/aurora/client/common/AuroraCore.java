@@ -18,6 +18,8 @@ public final class AuroraCore {
 	public final ChatTweaks chat = new ChatTweaks();
 	public final Combat combat = new Combat();
 	public final Freelook freelook = new Freelook();
+	/** The moving sky behind Aurora's menus when no world is loaded. */
+	public final Starfield stars = new Starfield();
 	/** A cape image the player picked in Aurora Launcher (copied here before launch). */
 	public final File customCapeFile;
 	public Host host;
@@ -155,8 +157,9 @@ public final class AuroraCore {
 		if (notice == null || System.currentTimeMillis() > noticeUntil) return;
 		int w = c.textWidth(notice) + 20, h = c.fontHeight() + 10;
 		int x = (screenW - w) / 2, y = 8;
-		c.fill(x, y, x + w, y + h, 0xE6151C22);
-		c.fill(x, y + h - 2, x + w, y + h, accent());
+		c.fill(x, y, x + w, y + h, Colors.GLASS);
+		c.outline(x, y, x + w, y + h, Colors.BORDER);
+		c.fill(x + 4, y + h - 1, x + w - 4, y + h, accent());
 		c.textCentered(notice, screenW / 2, y + 5, Colors.WHITE, false);
 	}
 

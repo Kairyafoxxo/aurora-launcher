@@ -14,7 +14,7 @@ pub struct Settings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Theme {
-    /// Palette family: "aurora", "midnight" or "deepslate".
+    /// Palette family: "space", "midnight" or "deepslate" ("aurora" is the old name of space).
     pub preset: String,
     /// "dark" or "light"
     pub mode: String,
@@ -38,23 +38,26 @@ pub struct Theme {
     pub compact: bool,
     /// Extra CSS appended after the built-in styles.
     pub custom_css: String,
+    /// Animated starfield (drift, parallax, shooting stars). Off: a still starfield.
+    pub moving_stars: bool,
 }
 
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            preset: "aurora".into(),
+            preset: "space".into(),
             mode: "dark".into(),
-            accent: "#3b5bff".into(),
+            accent: "#7c8bff".into(),
             background: None,
             background_dim: 20,
             background_blur: 0,
-            radius: 12,
+            radius: 10,
             font: "display".into(),
             bevels: false,
             art_on_pages: true,
             compact: false,
             custom_css: String::new(),
+            moving_stars: true,
         }
     }
 }
@@ -116,10 +119,41 @@ impl Default for Settings {
 }
 
 pub fn load(paths: &Paths) -> Settings {
-    std::fs::read(paths.settings_file())
+    let mut s: Settings = std::fs::read(paths.settings_file())
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    migrate(&mut s.theme);
+    s
+}
+
+/// The space makeover: themes still on the old Aurora defaults move to the new ones.
+/// A color or roundness the player picked themselves is kept.
+fn migrate(t: &mut Theme) {
+    if t.preset == "aurora" {
+        t.preset = "space".into();
+        if t.accent.eq_ignore_ascii_case("#3b5bff") {
+            t.accent = "#7c8bff".into();
+        }
+        if t.radius == 12 {
+            t.radius = 10;
+        }
+    }
+}
+
+#[cfg(test)]
+mod migrate_tests {
+    use super::*;
+
+    #[test]
+    fn old_defaults_become_space() {
+        let mut t = Theme { preset: "aurora".into(), accent: "#3B5BFF".into(), radius: 12, ..Theme::default() };
+        migrate(&mut t);
+        assert_eq!((t.preset.as_str(), t.accent.as_str(), t.radius), ("space", "#7c8bff", 10));
+        let mut mine = Theme { preset: "aurora".into(), accent: "#ec4899".into(), radius: 4, ..Theme::default() };
+        migrate(&mut mine);
+        assert_eq!((mine.preset.as_str(), mine.accent.as_str(), mine.radius), ("space", "#ec4899", 4));
+    }
 }
 
 pub fn save(paths: &Paths, s: &Settings) -> Result<()> {

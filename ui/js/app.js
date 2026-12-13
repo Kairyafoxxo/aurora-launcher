@@ -12,6 +12,7 @@ import "./browse.js";
 import "./servers.js";
 import "./settings.js";
 import { checkForUpdate } from "./updater.js";
+import { initStarfield } from "./starfield.js";
 
 function chrome() {
   document.querySelectorAll("[data-icon]").forEach((el) => el.replaceWith(svg(I[el.dataset.icon])));
@@ -57,6 +58,7 @@ function dragAndDrop() {
 
 async function main() {
   chrome();
+  initStarfield();
   S.settings = await call("get_settings");
   await applyTheme(S.settings.theme);
   S.sys = await call("system_info");

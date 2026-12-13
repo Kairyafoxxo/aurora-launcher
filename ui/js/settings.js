@@ -145,6 +145,8 @@ register("settings", (main) => {
     return [
       h("section.form-section", h("h2", "Theme"),
         presets,
+        setting("Moving stars", "Stars drift with your mouse, twinkle, and sometimes shoot across. Off: a still starfield.",
+          switchEl(t.moving_stars !== false, (v) => { t.moving_stars = v; changed(); }, "Moving stars")),
         setting("Mode", null, seg([["dark", "Dark"], ["light", "Light"], ["system", "System"]], t.mode, (v) => { t.mode = v; changed(); })),
         h("div.field", h("label", "Accent color"), swatches)),
       h("section.form-section", h("h2", "Background"),
@@ -157,13 +159,13 @@ register("settings", (main) => {
         setting("Corner roundness", "0 gives square corners.", slider(t.radius, 0, 20, 1, (v) => { t.radius = v; changed(); }, (v) => `${v} px`)),
         setting("Compact layout", "Smaller cards and spacing.", switchEl(t.compact, (v) => { t.compact = v; changed(); }, "Compact layout")),
         setting("Block bevels", "Raised, block-like edges on icons and buttons.", switchEl(t.bevels, (v) => { t.bevels = v; changed(); }, "Block bevels")),
-        setting("Font", "Poppins, your system font, or any installed font.",
-          h("div.row", seg([["display", "Poppins"], ["system", "System"]], ["display", "system"].includes(t.font) ? t.font : "", (v) => { t.font = v; fontInput.value = ""; changed(); }), fontInput))),
+        setting("Font", "Aurora's own fonts, your system font, or any installed font.",
+          h("div.row", seg([["display", "Aurora"], ["system", "System"]], ["display", "system"].includes(t.font) ? t.font : "", (v) => { t.font = v; fontInput.value = ""; changed(); }), fontInput))),
       h("section.form-section", h("h2", "Custom CSS"),
         css,
         h("p.hint", "Applied on top of the built-in styles. Colors and sizes are CSS variables on :root: --page, --card, --component, --border, --text, --muted, --accent, --radius, --font."),
         h("div.row", h("button.btn.small.ghost", { onclick: () => {
-          Object.assign(t, { preset: "aurora", mode: "dark", accent: "#3b5bff", background_dim: 20, background_blur: 0, radius: 12, font: "display", bevels: false, compact: false, art_on_pages: true, custom_css: "" });
+          Object.assign(t, { preset: "space", mode: "dark", accent: "#7c8bff", moving_stars: true, background_dim: 20, background_blur: 0, radius: 10, font: "display", bevels: false, compact: false, art_on_pages: true, custom_css: "" });
           changed(); toast("Appearance reset"); drawSection();
         } }, "Reset appearance"))),
     ];

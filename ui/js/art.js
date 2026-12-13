@@ -1,19 +1,21 @@
-// Generated banner art: an aurora over blocky mountains, tinted by the
-// instance's icon and shaped by its id, so every instance gets its own scene.
+// Generated banner art: a planet rising over the horizon in deep space, lit from one
+// side, with thin orbit lines and sometimes a ring or a moon. The planet's colors come
+// from the instance's icon and its shape from the instance id, so each gets its own scene.
 
 const PALETTES = {
-  night:   { sky: ["#070b1d", "#13204a", "#24376b"], aurora: ["#46e6b0", "#5b8cff", "#a97bff"], hills: ["#1d2b52", "#131d3a", "#0b1126"], stars: true },
-  forest:  { sky: ["#061614", "#0f2f37", "#1d4f5a"], aurora: ["#5cf2a0", "#2fd3c4", "#7cd4ff"], hills: ["#163a37", "#0e2726", "#071816"], stars: true },
-  ice:     { sky: ["#0a1830", "#1d4673", "#4c8cc0"], aurora: ["#9ff4ff", "#5ad7ff", "#b6c8ff"], hills: ["#3b6a95", "#25496e", "#14304d"], stars: true },
-  dusk:    { sky: ["#1b1033", "#5b2a63", "#e0795e"], aurora: ["#ffb36b", "#ff7fa8", "#c68bff"], hills: ["#3a2049", "#251530", "#150b1d"], stars: false },
-  ember:   { sky: ["#1a0606", "#4a1210", "#a3361b"], aurora: ["#ff9b3d", "#ff5a36", "#ffd15c"], hills: ["#4a1714", "#2e0d0c", "#190606"], stars: false },
-  void:    { sky: ["#0b0716", "#241640", "#45306d"], aurora: ["#e8e27a", "#b88cff", "#7f6bff"], hills: ["#2a1f45", "#1a132d", "#0d0919"], stars: true },
-  steel:   { sky: ["#0c1117", "#1f2a36", "#3b4a5a"], aurora: ["#8fd1ff", "#c3d3e6", "#76f0d0"], hills: ["#2a3644", "#1a232e", "#0e141b"], stars: true },
+  // lit side, mid tone, night side, atmosphere glow
+  indigo: { lit: "#a9b6ff", mid: "#3b4bb0", dark: "#070a22", glow: "#7c8bff", bands: true },
+  teal:   { lit: "#8ff3d0", mid: "#1f7a6a", dark: "#03140f", glow: "#4fe0b5", bands: false },
+  ice:    { lit: "#d6f5ff", mid: "#4a9cc4", dark: "#04121c", glow: "#8fdcff", bands: false },
+  amber:  { lit: "#ffd9a6", mid: "#b5623a", dark: "#1a0905", glow: "#ffad6b", bands: true },
+  ember:  { lit: "#ffb79a", mid: "#c2382a", dark: "#1c0303", glow: "#ff6a4d", bands: false },
+  violet: { lit: "#dcc6ff", mid: "#6a3fc0", dark: "#0c0520", glow: "#b48cff", bands: true },
+  steel:  { lit: "#e2e8f2", mid: "#5b6b80", dark: "#080c12", glow: "#a8b8d0", bands: false },
 };
 
 const BY_ICON = {
-  grass: "forest", flower: "forest", log: "dusk", chest: "dusk", stone: "steel", sword: "steel",
-  gem: "ice", water: "ice", snow: "ice", ore: "night", lava: "ember", netherrack: "ember", endstone: "void",
+  grass: "teal", flower: "teal", log: "amber", chest: "amber", stone: "steel", sword: "steel",
+  gem: "ice", water: "ice", snow: "ice", ore: "indigo", lava: "ember", netherrack: "ember", endstone: "violet",
 };
 
 function rng(seedStr) {
@@ -28,63 +30,86 @@ function rng(seedStr) {
   };
 }
 
-function ridge(r, W, base, amp, step) {
-  // Stepped silhouette: flat runs like stacked blocks.
-  let h = amp * (0.3 + r() * 0.5);
-  let d = `M0 ${900}`;
-  for (let x = 0; x <= W; x += step) {
-    h = Math.max(amp * 0.1, Math.min(amp, h + (r() - 0.5) * amp * 0.55));
-    const y = Math.round(base - h);
-    d += ` L${x} ${y} L${x + step} ${y}`;
-  }
-  return d + ` L${W} 900 Z`;
-}
-
-function ribbon(r, W, y0, amp, phase) {
-  let d = "";
-  for (let x = -40; x <= W + 40; x += 40) {
-    const y = y0 + Math.sin(x / 210 + phase) * amp + Math.sin(x / 90 + phase * 2) * amp * 0.25;
-    d += (d ? " L" : "M") + `${x} ${y.toFixed(1)}`;
-  }
-  return d;
-}
-
 const cache = new Map();
+const f = (n) => n.toFixed(1);
 
 /** Returns a data: URL with an SVG scene for this instance. */
 export function generatedArt(inst) {
   const key = `${inst.id}|${inst.icon?.name}`;
   if (cache.has(key)) return cache.get(key);
-  const pal = PALETTES[BY_ICON[inst.icon?.name] || "night"];
+  const p = PALETTES[BY_ICON[inst.icon?.name] || "indigo"];
   const r = rng(inst.id || "aurora");
-  const W = 1600;
+  const W = 1600, H = 900;
+
+  // Planet: a big disc whose top arc forms a horizon on the right.
+  const R = 560 + r() * 260;
+  const cx = W * (0.62 + r() * 0.22);
+  const cy = H + R * (0.18 + r() * 0.3);
+  const lightAngle = -2.2 + r() * 0.6; // light from the upper left
+  const lx = 0.5 + Math.cos(lightAngle) * 0.45, ly = 0.5 + Math.sin(lightAngle) * 0.45;
 
   let stars = "";
-  if (pal.stars) {
-    for (let i = 0; i < 90; i++) {
-      const x = Math.round(r() * W), y = Math.round(r() * 420), s = r() < 0.15 ? 3 : 2;
-      stars += `<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#fff" opacity="${(0.25 + r() * 0.6).toFixed(2)}"/>`;
+  for (let i = 0; i < 160; i++) {
+    const x = r() * W, y = r() * H * 0.85, s = r() < 0.08 ? 1.6 : r() < 0.4 ? 1 : 0.6;
+    stars += `<circle cx="${f(x)}" cy="${f(y)}" r="${s}" fill="#eef2ff" opacity="${(0.25 + r() * 0.6).toFixed(2)}"/>`;
+  }
+
+  // Thin orbit lines around the planet.
+  let orbits = "";
+  const orbitCount = 2 + Math.floor(r() * 2);
+  const tilt = -14 + r() * 10;
+  let moon = "";
+  for (let i = 0; i < orbitCount; i++) {
+    const rx = R * (1.25 + i * 0.32 + r() * 0.08), ry = rx * (0.16 + r() * 0.06);
+    orbits += `<ellipse cx="${f(cx)}" cy="${f(cy - R * 0.55)}" rx="${f(rx)}" ry="${f(ry)}" fill="none" stroke="#dfe5ff" stroke-opacity="${(0.07 + i * 0.015).toFixed(3)}" stroke-width="1.2" transform="rotate(${f(tilt)} ${f(cx)} ${f(cy - R * 0.55)})"/>`;
+    if (i === orbitCount - 1) {
+      // A moon sitting on the outer orbit, on the far side from the planet's light.
+      const a = Math.PI * (1.08 + r() * 0.28);
+      const mx = cx + Math.cos(a) * rx, my = cy - R * 0.55 + Math.sin(a) * ry;
+      const rad = (tilt * Math.PI) / 180, ox = cx, oy = cy - R * 0.55;
+      const tx = ox + (mx - ox) * Math.cos(rad) - (my - oy) * Math.sin(rad);
+      const ty = oy + (mx - ox) * Math.sin(rad) + (my - oy) * Math.cos(rad);
+      const mr = 10 + r() * 14;
+      if (tx > 40 && tx < W - 40 && ty > 40 && ty < H - 40) {
+        moon = `<circle cx="${f(tx)}" cy="${f(ty)}" r="${f(mr)}" fill="url(#moon)"/>`;
+      }
     }
   }
 
-  let ribbons = "";
-  pal.aurora.forEach((c, i) => {
-    const path = ribbon(r, W, 210 + i * 60 + r() * 50, 50 + r() * 50, r() * 6);
-    ribbons += `<path d="${path}" stroke="${c}" stroke-width="${110 - i * 25}" fill="none" opacity="${0.35 - i * 0.06}" filter="url(#b1)"/>`;
-    ribbons += `<path d="${path}" stroke="${c}" stroke-width="${18 - i * 4}" fill="none" opacity="${0.55 - i * 0.1}" filter="url(#b2)"/>`;
-  });
+  // Surface bands for gas giants.
+  let bands = "";
+  if (p.bands) {
+    for (let i = 0; i < 6; i++) {
+      const y = cy - R + R * (0.12 + i * 0.11 + r() * 0.05);
+      bands += `<ellipse cx="${f(cx)}" cy="${f(y)}" rx="${f(R * 1.05)}" ry="${f(8 + r() * 26)}" fill="${i % 2 ? p.lit : p.dark}" opacity="${(0.05 + r() * 0.08).toFixed(2)}"/>`;
+    }
+  }
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 900" preserveAspectRatio="xMidYMid slice">
+  const ring = r() < 0.45
+    ? `<ellipse cx="${f(cx)}" cy="${f(cy - R * 0.08)}" rx="${f(R * 1.55)}" ry="${f(R * 0.22)}" fill="none" stroke="${p.lit}" stroke-opacity=".18" stroke-width="14" transform="rotate(${f(tilt + 4)} ${f(cx)} ${f(cy)})"/>
+<ellipse cx="${f(cx)}" cy="${f(cy - R * 0.08)}" rx="${f(R * 1.55)}" ry="${f(R * 0.22)}" fill="none" stroke="${p.lit}" stroke-opacity=".5" stroke-width="1.4" transform="rotate(${f(tilt + 4)} ${f(cx)} ${f(cy)})"/>`
+    : "";
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
 <defs>
-<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.sky[0]}"/><stop offset=".6" stop-color="${pal.sky[1]}"/><stop offset="1" stop-color="${pal.sky[2]}"/></linearGradient>
-<filter id="b1" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="34"/></filter>
-<filter id="b2" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<radialGradient id="sky" cx="${f(cx / W)}" cy="1" r="1.1"><stop offset="0" stop-color="${p.glow}" stop-opacity=".16"/><stop offset=".55" stop-color="${p.glow}" stop-opacity=".03"/><stop offset="1" stop-color="#04050a" stop-opacity="0"/></radialGradient>
+<radialGradient id="body" cx="${f(lx)}" cy="${f(ly)}" r=".85"><stop offset="0" stop-color="${p.lit}"/><stop offset=".45" stop-color="${p.mid}"/><stop offset="1" stop-color="${p.dark}"/></radialGradient>
+<linearGradient id="night" x1="${f(lx)}" y1="${f(ly)}" x2="${f(1 - lx)}" y2="${f(1 - ly)}"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></linearGradient>
+<linearGradient id="rim" x1="${f(lx)}" y1="${f(ly)}" x2="${f(1 - lx)}" y2="${f(1 - ly)}"><stop offset="0" stop-color="${p.lit}" stop-opacity=".95"/><stop offset=".5" stop-color="${p.glow}" stop-opacity=".25"/><stop offset=".75" stop-color="${p.glow}" stop-opacity="0"/></linearGradient>
+<radialGradient id="moon" cx=".3" cy=".3" r=".8"><stop offset="0" stop-color="#f2f4fb"/><stop offset=".6" stop-color="#7a8096"/><stop offset="1" stop-color="#14161f"/></radialGradient>
+<filter id="haze" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>
+<clipPath id="disc"><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(R)}"/></clipPath>
 </defs>
-<rect width="${W}" height="900" fill="url(#s)"/>
-${stars}${ribbons}
-<path d="${ridge(r, W, 700, 330, 64)}" fill="${pal.hills[0]}"/>
-<path d="${ridge(r, W, 800, 260, 48)}" fill="${pal.hills[1]}"/>
-<path d="${ridge(r, W, 900, 170, 40)}" fill="${pal.hills[2]}"/>
+<rect width="${W}" height="${H}" fill="#04050a"/>
+<rect width="${W}" height="${H}" fill="url(#sky)"/>
+${stars}
+${orbits}
+<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(R + 10)}" fill="none" stroke="${p.glow}" stroke-opacity=".35" stroke-width="30" filter="url(#haze)"/>
+<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(R)}" fill="url(#body)"/>
+<g clip-path="url(#disc)">${bands}<rect x="${f(cx - R)}" y="${f(cy - R)}" width="${f(R * 2)}" height="${f(R * 2)}" fill="url(#night)"/></g>
+<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(R - 1)}" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+${ring}
+${moon}
 </svg>`;
   const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   cache.set(key, url);
