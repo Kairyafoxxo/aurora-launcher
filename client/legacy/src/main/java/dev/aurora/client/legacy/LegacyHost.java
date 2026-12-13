@@ -43,4 +43,8 @@ final class LegacyHost implements Host {
 	}
 
 	public void quit() { mc().scheduleStop(); }
+
+	public void sendChat(String message) {
+		if (mc().player != null) mc().player.sendChatMessage(message);
+	}
 }

@@ -10,6 +10,11 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.material.MaterialColor;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
+import net.minecraft.world.biome.Biome;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -84,5 +89,66 @@ final class LegacyState implements GameState {
 		BlockState state = mc().world.getBlockState(new BlockPos(x, y, z));
 		MaterialColor color = state.getBlock().getMaterialColor(state);
 		return color == null ? 0 : color.color;
+	}
+
+	// ---------- HUD and PvP pack ----------
+
+	/** Set by the attack mixin. */
+	static LivingEntity lastTarget;
+	static long lastTargetAt;
+
+	public int ping() {
+		if (mc().isIntegratedServerRunning() || mc().getNetworkHandler() == null) return -1;
+		PlayerListEntry e = mc().getNetworkHandler().getPlayerListEntry(player().getUuid());
+		return e == null ? -1 : e.getLatency();
+	}
+
+	public String biome() {
+		Biome b = mc().world.getBiome(player().getBlockPos());
+		return b == null ? null : b.name;
+	}
+
+	public long dayTime() {
+		return mc().world.getTimeOfDay();
+	}
+
+	public String serverAddress() {
+		if (mc().isIntegratedServerRunning()) return null;
+		ServerInfo server = mc().getCurrentServerEntry();
+		return server != null ? server.address : null;
+	}
+
+	public ItemCount held() {
+		ItemStack h = player().getMainHandStack();
+		if (h == null) return null;
+		return new ItemCount(h, h.getCustomName(), count(h.getItem()));
+	}
+
+	public ItemCount arrows() {
+		return new ItemCount(new ItemStack(Items.ARROW), "Arrows", count(Items.ARROW));
+	}
+
+	public ItemCount potions() {
+		return new ItemCount(new ItemStack(Items.POTION), "Potions", count(Items.POTION));
+	}
+
+	private int count(Item item) {
+		int n = 0;
+		for (ItemStack s : player().inventory.main) if (s != null && s.getItem() == item) n += s.count;
+		return n;
+	}
+
+	public float health() { return player().getHealth(); }
+	public float maxHealth() { return player().getMaxHealth(); }
+	public float absorption() { return player().getAbsorption(); }
+	public boolean dead() { return player().getHealth() <= 0f; }
+	public int hurtTime() { return player().hurtTime; }
+
+	public Target target() {
+		LivingEntity t = lastTarget;
+		if (t == null || t.removed || !t.isAlive() || System.currentTimeMillis() - lastTargetAt > 10000L) return null;
+		double d = player().distanceTo(t);
+		if (d > 24) return null;
+		return new Target(t.getName().asUnformattedString(), t.getHealth(), t.getMaxHealth(), d);
 	}
 }

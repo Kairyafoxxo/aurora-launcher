@@ -21,4 +21,7 @@ public interface Host {
 	void openVanillaTitle();
 
 	void quit();
+
+	/** Sends a chat message as the player (AutoGG). */
+	void sendChat(String message);
 }

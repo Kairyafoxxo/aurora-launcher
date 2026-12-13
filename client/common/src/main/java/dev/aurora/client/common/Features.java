@@ -33,6 +33,7 @@ public final class Features {
 	private Double fovBefore;
 	private Double sensBefore;
 	private boolean sprintToggled;
+	private boolean sneakToggled;
 	private boolean fullbrightApplied;
 
 	public Features(OptionsBridge opts, AuroraConfig cfg, File configFile) {
@@ -130,5 +131,22 @@ public final class Features {
 	/** True when the game should hold the sprint key down this tick. */
 	public boolean sprintToggled() {
 		return cfg.toggleSprint && sprintToggled;
+	}
+
+	// ---------- toggle sneak ----------
+
+	public void pressToggleSneak() {
+		if (!cfg.pvp.toggleSneak) return;
+		sneakToggled = !sneakToggled;
+	}
+
+	/** True when the game should hold the sneak key down this tick. */
+	public boolean sneakToggled() {
+		return cfg.pvp.toggleSneak && sneakToggled;
+	}
+
+	/** Leaving a world turns toggles off, so you don't spawn sneaking. */
+	public void resetToggles() {
+		sneakToggled = false;
 	}
 }

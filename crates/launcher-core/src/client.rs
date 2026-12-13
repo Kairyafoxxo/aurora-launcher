@@ -93,6 +93,14 @@ pub const CATEGORIES: &[Category] = &[
         legacy: &[],
         default_on: false,
     },
+    Category {
+        id: "social",
+        title: "Friends and cosmetics",
+        description: "Essential: friends, messages, joining friends' worlds, and cosmetics others can see.",
+        modern: &["essential"],
+        legacy: &[],
+        default_on: false,
+    },
 ];
 
 pub fn default_categories() -> Vec<String> {

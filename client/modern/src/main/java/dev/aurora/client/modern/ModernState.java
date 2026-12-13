@@ -12,6 +12,12 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.network.chat.Component;
+import net.minecraft.client.multiplayer.PlayerInfo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -102,5 +108,84 @@ final class ModernState implements GameState {
 		var level = mc().level;
 		if (level == null) return 0;
 		return level.getBlockState(new BlockPos(x, y, z)).getBlock().defaultMapColor().col;
+	}
+
+	// ---------- HUD and PvP pack ----------
+
+	/** Set by the attack hook in {@link AuroraClientMod}. */
+	static LivingEntity lastTarget;
+	static long lastTargetAt;
+
+	@Override
+	public int ping() {
+		var conn = mc().getConnection();
+		if (conn == null || mc().getSingleplayerServer() != null) return -1;
+		PlayerInfo info = conn.getPlayerInfo(player().getUUID());
+		return info == null ? -1 : info.getLatency();
+	}
+
+	@Override
+	public String biome() {
+		var key = mc().level.getBiome(player().blockPosition()).unwrapKey();
+		if (key.isEmpty()) return null;
+		var id = key.get().identifier();
+		return Component.translatable("biome." + id.getNamespace() + "." + id.getPath()).getString();
+	}
+
+	@Override
+	public long dayTime() {
+		return mc().level.getDefaultClockTime();
+	}
+
+	@Override
+	public String serverAddress() {
+		if (mc().getSingleplayerServer() != null) return null;
+		ServerData server = mc().getCurrentServer();
+		return server != null ? server.ip : null;
+	}
+
+	@Override
+	public ItemCount held() {
+		ItemStack h = player().getMainHandItem();
+		if (h.isEmpty()) return null;
+		final Item item = h.getItem();
+		return new ItemCount(h, h.getHoverName().getString(), count(s -> s.is(item)));
+	}
+
+	@Override
+	public ItemCount arrows() {
+		int n = count(s -> s.is(Items.ARROW) || s.is(Items.SPECTRAL_ARROW) || s.is(Items.TIPPED_ARROW));
+		return new ItemCount(new ItemStack(Items.ARROW), "Arrows", n);
+	}
+
+	@Override
+	public ItemCount potions() {
+		int n = count(s -> s.is(Items.POTION) || s.is(Items.SPLASH_POTION) || s.is(Items.LINGERING_POTION));
+		return new ItemCount(new ItemStack(Items.SPLASH_POTION), "Potions", n);
+	}
+
+	private int count(java.util.function.Predicate<ItemStack> match) {
+		Inventory inv = player().getInventory();
+		int n = 0;
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack s = inv.getItem(i);
+			if (!s.isEmpty() && match.test(s)) n += s.getCount();
+		}
+		return n;
+	}
+
+	@Override public float health() { return player().getHealth(); }
+	@Override public float maxHealth() { return player().getMaxHealth(); }
+	@Override public float absorption() { return player().getAbsorptionAmount(); }
+	@Override public boolean dead() { return player().isDeadOrDying(); }
+	@Override public int hurtTime() { return player().hurtTime; }
+
+	@Override
+	public Target target() {
+		LivingEntity t = lastTarget;
+		if (t == null || t.isRemoved() || !t.isAlive() || System.currentTimeMillis() - lastTargetAt > 10_000L) return null;
+		double d = player().distanceTo(t);
+		if (d > 24) return null;
+		return new Target(t.getName().getString(), t.getHealth(), t.getMaxHealth(), d);
 	}
 }

@@ -38,6 +38,21 @@ public final class Waypoints {
 		return w;
 	}
 
+	/** Replaces this world's previous "Death" waypoint in the same dimension with one here. */
+	public static AuroraConfig.Waypoint addDeath(AuroraConfig cfg, GameState s) {
+		List<AuroraConfig.Waypoint> list = forWorld(cfg, s.worldKey());
+		for (java.util.Iterator<AuroraConfig.Waypoint> it = list.iterator(); it.hasNext();) {
+			AuroraConfig.Waypoint w = it.next();
+			if (DEATH.equals(w.name) && s.dimension().equals(w.dimension)) it.remove();
+		}
+		AuroraConfig.Waypoint w = new AuroraConfig.Waypoint(DEATH, (int) Math.floor(s.x()), (int) Math.floor(s.y()),
+				(int) Math.floor(s.z()), s.dimension(), 0xFFEF4444);
+		list.add(w);
+		return w;
+	}
+
+	public static final String DEATH = "Death";
+
 	public static int nextColor(int color) {
 		for (int i = 0; i < COLORS.length; i++) if (COLORS[i] == color) return COLORS[(i + 1) % COLORS.length];
 		return COLORS[0];

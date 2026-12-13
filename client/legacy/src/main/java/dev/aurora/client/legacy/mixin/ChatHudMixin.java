@@ -29,6 +29,7 @@ public abstract class ChatHudMixin {
 	private void aurora$addMessage(Text message, CallbackInfo ci) {
 		AuroraCore core = AuroraCore.get();
 		if (core == null || message == null) return;
+		core.onChat(message.asUnformattedString()); // AutoGG
 		boolean ts = core.config.chat.timestamps, stack = core.config.chat.stackRepeats;
 		if (!ts && !stack) return;
 

@@ -111,22 +111,33 @@ public final class Ui {
 
 	/** Pill tabs; returns nothing, calls onPick with the index clicked. */
 	public void tabs(String[] labels, int selected, int x, int y, final IntAction onPick) {
+		tabs(labels, selected, x, y, Integer.MAX_VALUE, onPick);
+	}
+
+	/** Pill tabs that tighten their padding to fit in maxWidth. */
+	public void tabs(String[] labels, int selected, int x, int y, int maxWidth, final IntAction onPick) {
+		int textTotal = 0;
+		for (String l : labels) textTotal += c.textWidth(l);
+		int gap = 4;
+		int pad = 16;
+		while (pad > 4 && textTotal + labels.length * pad + (labels.length - 1) * gap > maxWidth) pad -= 2;
+		if (textTotal + labels.length * pad + (labels.length - 1) * gap > maxWidth) gap = 1;
 		int tx = x;
 		for (int i = 0; i < labels.length; i++) {
-			int w = c.textWidth(labels[i]) + 16;
+			int w = c.textWidth(labels[i]) + pad;
 			boolean sel = i == selected;
 			boolean hov = hovered(tx, y, w, 18);
 			if (sel) c.fill(tx, y, tx + w, y + 18, 0xFF222C35);
 			else if (hov) c.fill(tx, y, tx + w, y + 18, 0x14FFFFFF);
 			if (sel) c.fill(tx + 4, y + 16, tx + w - 4, y + 18, accent);
-			c.text(labels[i], tx + 8, y + 5, sel ? Colors.WHITE : Colors.MUTED, false);
+			c.text(labels[i], tx + pad / 2, y + 5, sel ? Colors.WHITE : Colors.MUTED, false);
 			final int idx = i;
 			region(tx, y, w, 18, new Runnable() {
 				public void run() {
 					onPick.run(idx);
 				}
 			});
-			tx += w + 4;
+			tx += w + gap;
 		}
 	}
 

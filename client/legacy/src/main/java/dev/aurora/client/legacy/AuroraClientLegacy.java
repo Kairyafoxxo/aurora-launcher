@@ -29,7 +29,11 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 	private KeyBinding zoomKey;
 	private KeyBinding sprintKey;
 	private KeyBinding waypointKey;
+	private KeyBinding sneakKey;
+	private KeyBinding freelookKey;
 	private boolean sprintHeldByUs;
+	private boolean sneakHeldByUs;
+	private int perspectiveBeforeFreelook = -1;
 
 	@Override
 	public void onInitializeClient() {
@@ -42,6 +46,8 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.zoom", Keyboard.KEY_C, "key.categories.aurora"));
 		sprintKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.toggle_sprint", Keyboard.KEY_V, "key.categories.aurora"));
 		waypointKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.waypoint", Keyboard.KEY_B, "key.categories.aurora"));
+		sneakKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.toggle_sneak", Keyboard.KEY_G, "key.categories.aurora"));
+		freelookKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.freelook", Keyboard.KEY_LMENU, "key.categories.aurora"));
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(client -> core.started());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -82,6 +88,7 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 			if (screen == null) core.host.openSettings();
 		}
 		while (sprintKey.wasPressed()) core.features.pressToggleSprint();
+		while (sneakKey.wasPressed()) core.features.pressToggleSneak();
 		while (waypointKey.wasPressed()) {
 			if (screen == null) core.addWaypointHere();
 		}
@@ -93,6 +100,27 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 		} else if (sprintHeldByUs) {
 			KeyBinding.setKeyPressed(client.options.sprintKey.getCode(), false);
 			sprintHeldByUs = false;
+		}
+
+		boolean sneak = core.features.sneakToggled() && client.player != null && screen == null;
+		if (sneak) {
+			KeyBinding.setKeyPressed(client.options.sneakKey.getCode(), true);
+			sneakHeldByUs = true;
+		} else if (sneakHeldByUs) {
+			KeyBinding.setKeyPressed(client.options.sneakKey.getCode(), false);
+			sneakHeldByUs = false;
+		}
+
+		// Freelook: third person while held; EntityMixin and GameRendererMixin do the looking.
+		boolean look = freelookKey.isPressed() && screen == null && client.player != null && core.freelookAllowed();
+		if (look && !core.freelook.active()) {
+			core.freelook.start(client.player.yaw, client.player.pitch);
+			perspectiveBeforeFreelook = client.options.perspective;
+			client.options.perspective = 1;
+		} else if (!look && core.freelook.active()) {
+			core.freelook.stop();
+			if (perspectiveBeforeFreelook >= 0) client.options.perspective = perspectiveBeforeFreelook;
+			perspectiveBeforeFreelook = -1;
 		}
 
 		boolean optionsOpen = screen instanceof SettingsScreen || screen instanceof VideoOptionsScreen;

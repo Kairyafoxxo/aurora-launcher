@@ -53,6 +53,67 @@ public interface GameState {
 	/** Map color (0xRRGGBB) of the block at this position; 0 for air or unknown. */
 	int mapColor(int x, int y, int z);
 
+	/** Round trip to the server in milliseconds, or -1 when unknown (singleplayer). */
+	int ping();
+
+	/** The biome at the player's feet, e.g. "Plains"; null when unknown. */
+	String biome();
+
+	/** The world clock in ticks (0 = sunrise, 24000 per day), or -1 when unknown. */
+	long dayTime();
+
+	/** The server's address, or null in singleplayer. */
+	String serverAddress();
+
+	/** The held item and how many of it are in the whole inventory; null for an empty hand. */
+	ItemCount held();
+
+	/** Arrows in the inventory (count may be 0). */
+	ItemCount arrows();
+
+	/** Potions (drinkable and splash) in the inventory (count may be 0). */
+	ItemCount potions();
+
+	float health();
+
+	float maxHealth();
+
+	float absorption();
+
+	boolean dead();
+
+	/** Ticks left of the red damage flash; above 0 right after taking damage. */
+	int hurtTime();
+
+	/** The last living thing you hit, while it's alive and nearby; null otherwise. */
+	Target target();
+
+	final class ItemCount {
+		public final Object stack;
+		public final String name;
+		public final int count;
+
+		public ItemCount(Object stack, String name, int count) {
+			this.stack = stack;
+			this.name = name;
+			this.count = count;
+		}
+	}
+
+	final class Target {
+		public final String name;
+		public final float health;
+		public final float maxHealth;
+		public final double distance;
+
+		public Target(String name, float health, float maxHealth, double distance) {
+			this.name = name;
+			this.health = health;
+			this.maxHealth = maxHealth;
+			this.distance = distance;
+		}
+	}
+
 	final class ArmorPiece {
 		public final String name;
 		public final int damage;

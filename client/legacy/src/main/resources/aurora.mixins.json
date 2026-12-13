@@ -6,6 +6,10 @@
   "client": [
     "AbstractClientPlayerEntityMixin",
     "ChatHudMixin",
+    "ClientPlayerInteractionManagerMixin",
+    "EntityMixin",
+    "GameRendererMixin",
+    "HeldItemRendererMixin",
     "InGameHudMixin"
   ],
   "injectors": {
