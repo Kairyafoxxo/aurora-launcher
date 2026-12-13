@@ -99,45 +99,58 @@ pub struct SearchQuery {
     /// Modrinth categories that must all match (e.g. `decoration`, `optimization`).
     #[serde(default)]
     pub categories: Vec<String>,
-    /// A ready-made filter: `builders` (blocks, decor and building tools),
-    /// `builders-blocks` or `builders-tools`.
+    /// A ready-made filter: `builders` (the hand-picked builder mods) or
+    /// `builders-<group>` for one group of [`BUILDER_GROUPS`].
     #[serde(default)]
     pub preset: Option<String>,
 }
 
-/// Building tools that Modrinth files under utility or equipment rather than decoration.
-/// Slugs; ones that don't exist are skipped.
-pub const BUILDER_TOOLS: &[&str] = &[
-    "worldedit", "worldedit-cui", "axiom", "axis", "litematica", "litematica-printer-easyplace-extension",
-    "effortless-building", "building-wands", "chais-build-tools", "jakes-build-tools", "rts-building-build-from-above",
-    "tweakeroo", "freecam", "scroll-for-worldedit", "worldedit-items", "wectools", "schematic-placer",
-    "accurate-block-placement", "accurateplacement",
+/// Hand-picked building and decoration mods (Modrinth slugs), grouped for the
+/// "For builders" filter. Modrinth's own "decoration" category is mostly visual
+/// and world-generation mods, so builders get this list instead.
+pub const BUILDER_GROUPS: &[(&str, &[&str])] = &[
+    ("tools", &["axiom", "dbtools", "worldedit", "effortless-building", "effortless", "jakes-build-tools", "chais-build-tools", "mech-trowel"]),
+    ("schematics", &["litematica", "syncmatica", "schematicpreview", "buildprint", "blueprints"]),
+    ("blocks", &["rechiseled", "chisel-reborn", "chipped", "twigs", "dawn-of-time", "artsandcrafts", "urban-decor", "ytones", "spelunkers-palette"]),
+    ("macaw", &["macaws-windows", "macaws-fences-and-walls", "macaws-bridges", "macaws-doors", "macaws-roofs", "macaws-stairs",
+        "macaws-furniture", "macaws-trapdoors", "macaws-paths-and-pavings", "macaws-paintings", "macaws-lights-and-lamps", "macaws-holidays"]),
+    ("furniture", &["handcrafted", "another-furniture", "cluttered", "supplementaries", "comforts", "paladins-furniture",
+        "ketkets-furnicraft", "furnitury", "immersive-furniture", "every-compat"]),
 ];
 
-static BUILDER_TOOL_IDS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
+/// Slug to project id, filled the first time a builder filter is used.
+static BUILDER_IDS: std::sync::Mutex<Option<std::collections::HashMap<String, String>>> = std::sync::Mutex::new(None);
 
-async fn builder_tool_ids(client: &reqwest::Client) -> Result<Vec<String>> {
-    if let Some(ids) = BUILDER_TOOL_IDS.lock().unwrap().clone() {
-        return Ok(ids);
+async fn builder_ids(client: &reqwest::Client) -> Result<std::collections::HashMap<String, String>> {
+    if let Some(m) = BUILDER_IDS.lock().unwrap().clone() {
+        return Ok(m);
     }
-    let ids: Vec<String> = projects(client, BUILDER_TOOLS).await?.into_iter().filter(|p| p.project_type == "mod").map(|p| p.id).collect();
-    *BUILDER_TOOL_IDS.lock().unwrap() = Some(ids.clone());
-    Ok(ids)
+    let slugs: Vec<&str> = BUILDER_GROUPS.iter().flat_map(|(_, s)| s.iter().copied()).collect();
+    let mut m = std::collections::HashMap::new();
+    for chunk in slugs.chunks(25) {
+        for p in projects(client, chunk).await? {
+            m.insert(p.slug.clone(), p.id);
+        }
+    }
+    *BUILDER_IDS.lock().unwrap() = Some(m.clone());
+    Ok(m)
 }
 
-/// Facet groups for a preset (each inner list is OR, groups are AND).
+/// Facet groups for a preset: `builders` (every group) or `builders-<group>`.
 async fn preset_facets(client: &reqwest::Client, preset: &str) -> Result<Vec<Vec<String>>> {
-    let tools = || async { Ok::<_, Error>(builder_tool_ids(client).await?.into_iter().map(|id| format!("project_id:{id}")).collect::<Vec<_>>()) };
-    Ok(match preset {
-        "builders" => {
-            let mut g = vec!["categories:decoration".to_string()];
-            g.extend(tools().await?);
-            vec![g]
-        }
-        "builders-blocks" => vec![vec!["categories:decoration".into()]],
-        "builders-tools" => vec![tools().await?],
-        _ => vec![],
-    })
+    let Some(rest) = preset.strip_prefix("builders") else { return Ok(vec![]) };
+    let group = rest.strip_prefix('-');
+    let ids = builder_ids(client).await?;
+    let facet: Vec<String> = BUILDER_GROUPS
+        .iter()
+        .filter(|(g, _)| group.map_or(true, |x| x == *g))
+        .flat_map(|(_, slugs)| slugs.iter())
+        .filter_map(|slug| ids.get(*slug).map(|id| format!("project_id:{id}")))
+        .collect();
+    if facet.is_empty() {
+        return Err(Error::other("Couldn't load the builder mod list from Modrinth"));
+    }
+    Ok(vec![facet])
 }
 
 pub async fn search(client: &reqwest::Client, q: &SearchQuery) -> Result<SearchResult> {
@@ -444,4 +457,15 @@ pub async fn ensure_projects(
         }
     }
     Ok(notes)
+}
+
+#[cfg(test)]
+mod builder_tests {
+    #[test]
+    fn builder_list_has_no_duplicates() {
+        let all: Vec<&str> = super::BUILDER_GROUPS.iter().flat_map(|(_, s)| s.iter().copied()).collect();
+        let set: std::collections::HashSet<_> = all.iter().collect();
+        assert_eq!(all.len(), set.len());
+        assert_eq!(all.len(), 44);
+    }
 }

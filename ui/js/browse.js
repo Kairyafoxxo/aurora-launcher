@@ -26,7 +26,8 @@ const CAT_LABEL = { "game-mechanics": "Game mechanics", "kitchen-sink": "Kitchen
   potato: "Potato PC", low: "Low impact", medium: "Medium impact", high: "High impact", screenshot: "Screenshot only" };
 const catLabel = (c) => CAT_LABEL[c] || c[0].toUpperCase() + c.slice(1);
 const ALL_CATS = new Set(Object.values(CATEGORIES).flat());
-const BUILDER_VIEWS = [["builders", "Everything"], ["builders-blocks", "Blocks and decor"], ["builders-tools", "Building tools"]];
+const BUILDER_VIEWS = [["builders", "All"], ["builders-tools", "Tools"], ["builders-schematics", "Schematics"], ["builders-blocks", "Blocks"],
+  ["builders-macaw", "Macaw's"], ["builders-furniture", "Furniture"]];
 
 const MODRINTH_LOADERS = { fabric: "fabric", legacyfabric: "legacy-fabric", quilt: "quilt,fabric", forge: "forge", neoforge: "neoforge" };
 
@@ -74,7 +75,7 @@ register("browse", (main, route) => {
       drawCats(); load(true);
     };
     const builders = memory.type === "mod"
-      ? h("button.cat.builders", { "aria-pressed": String(!!memory.preset), title: "Decoration and building-block mods, plus tools like WorldEdit, Axiom, Litematica and building wands",
+      ? h("button.cat.builders", { "aria-pressed": String(!!memory.preset), title: "Hand-picked building mods: Axiom, WorldEdit, Litematica, Macaw's, Handcrafted and more",
           onclick: () => { memory.preset = memory.preset ? null : "builders"; drawCats(); load(true); } }, svg(I.bricks), "For builders")
       : null;
     const chips = CATEGORIES[memory.type].map((c) =>
@@ -87,7 +88,7 @@ register("browse", (main, route) => {
       memory.preset ? h("div.builder-panel",
         svg(I.hammer),
         h("div.grow", h("strong", "Builder mods"),
-          h("span.small.muted", "Blocks, furniture and decor, like Macaw's mods, plus tools that make building faster.")),
+          h("span.small.muted", "Hand-picked: build tools, schematics, building blocks, Macaw's mods and furniture.")),
         h("div.seg.small", { role: "group", "aria-label": "Builder mods" }, BUILDER_VIEWS.map(([v, l]) =>
           h("button", { "aria-pressed": String(memory.preset === v), onclick: () => { memory.preset = v; drawCats(); load(true); } }, l)))) : null);
   }
