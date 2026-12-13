@@ -212,7 +212,7 @@ Bundled fonts (Poppins, JetBrains Mono) are under the SIL Open Font License; the
 
 ## Private dev builds
 
-A dev build is **Aurora Launcher Dev**: offline profiles work without a Microsoft account (for testing instances, mods and Aurora Client before sign-in is approved), it keeps its own data in `Aurora Launcher Dev`, has an orange icon and a DEV badge, and never updates itself into the public release. Release builds keep the normal rule. Dev builds are never published.
+A dev build is **Aurora Launcher Dev**: offline profiles work without a Microsoft account (for testing instances, mods and Aurora Client before sign-in is approved), it keeps its own data in `Aurora Launcher Dev`, has an orange icon and a DEV badge, and never updates itself into the public release. Release builds keep the normal rule. Dev builds are never published: `.github/workflows/dev-build.yml` (run by hand) builds the Windows installer, encrypts it for a private key kept outside the repo, and keeps it only as a one-day workflow artifact.
 
 ```sh
 cargo tauri build --features dev --config src-tauri/tauri.dev.conf.json
