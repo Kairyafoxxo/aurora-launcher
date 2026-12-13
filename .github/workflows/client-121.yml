@@ -1,0 +1,63 @@
+name: Aurora Client 1.21.11 (work in progress)
+on:
+  push:
+    branches: ['wip/**']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        id: build
+        continue-on-error: true
+        working-directory: client/v121
+        run: ./gradlew build --stacktrace 2>&1 | tee /tmp/build.log; exit ${PIPESTATUS[0]}
+      - name: Errors
+        if: steps.build.outcome == 'failure'
+        run: grep -E "error:|\.java:[0-9]+" /tmp/build.log | head -200 || true
+      - name: API
+        if: steps.build.outcome == 'failure'
+        run: |
+          set +e
+          for J in $(find ~/.gradle/caches client/v121/.gradle -name '*.jar' -size +5M 2>/dev/null); do unzip -l "$J" 2>/dev/null | grep -q ' net/minecraft/client/gui/GuiGraphics.class' && M="$J"; done
+          echo "MOJMAP $M"
+          F=$(find ~/.gradle/caches -name 'fabric-api-0.141*.jar' -o -name 'fabric-rendering-v1*.jar' -o -name 'fabric-key*.jar' -o -name 'fabric-resource-loader*.jar' -o -name 'fabric-screen-api*.jar' -o -name 'fabric-lifecycle*.jar' -o -name 'fabric-events-interaction*.jar' -o -name 'fabric-message-api*.jar' 2>/dev/null | tr '\n' ':')
+          jp() { echo "=== $1"; javap -cp "$M:$F" -public "$1" 2>&1 | grep -E "${2:-.}" | head -${3:-60}; }
+          jp net.minecraft.client.gui.GuiGraphics 'drawString|blit|blitSprite|renderFakeItem|renderItem|pose\(|fill\(|guiWidth' 50
+          jp net.minecraft.client.renderer.RenderPipelines 'GUI_TEXTURED|GUI ' 10
+          jp net.minecraft.resources.Identifier 'static|fromNamespace|parse|getPath' 12
+          jp net.minecraft.resources.ResourceLocation 'static' 5
+          jp net.minecraft.client.renderer.texture.DynamicTexture '.' 20
+          jp net.minecraft.client.renderer.texture.TextureManager 'register|release' 10
+          jp com.mojang.blaze3d.platform.NativeImage 'NativeImage\(|setPixel|read\(' 10
+          jp net.minecraft.client.gui.screens.Screen 'render|keyPressed|mouseClicked|charTyped|mouseScrolled|mouseDragged|mouseReleased|removed|isPauseScreen|shouldCloseOnEsc|onClose' 30
+          jp net.minecraft.client.gui.Gui 'Vignette|Portal|TextureOverlay|hidden|isHidden' 20
+          jp net.minecraft.client.renderer.ScreenEffectRenderer 'Fire|fire' 10
+          javap -cp "$M" -p net.minecraft.client.renderer.ScreenEffectRenderer | grep -i fire
+          javap -cp "$M" -p net.minecraft.client.renderer.GameRenderer | grep -i bob
+          javap -cp "$M" -p net.minecraft.client.Camera | grep -i rotation
+          javap -cp "$M" -p net.minecraft.client.gui.components.ChatComponent | grep addMessage
+          jp net.minecraft.client.GuiMessage 'GuiMessage\(' 5
+          javap -cp "$M" -p net.minecraft.client.multiplayer.PlayerInfo | grep -i "skin\|profile"
+          jp net.minecraft.client.resources.PlayerSkin '.' 20
+          jp net.minecraft.world.entity.player.PlayerSkin '.' 20
+          jp net.minecraft.core.ClientAsset '.' 10
+          jp 'net.minecraft.core.ClientAsset$ResourceTexture' '.' 10
+          javap -cp "$M" -p net.minecraft.client.gui.components.AbstractButton | grep -E "render|onPress"
+          jp net.minecraft.client.KeyMapping 'KeyMapping\(|Category' 10
+          jp 'net.minecraft.client.KeyMapping$Category' 'static|register' 10
+          jp net.minecraft.client.Minecraft 'setScreen|screen|gui;|getSingleplayerServer|getCurrentServer|getUser' 20
+          javap -cp "$M" -public net.minecraft.client.Minecraft | grep -E "public .* (screen|gui|options|level|player|font);"
+          jp net.minecraft.world.level.Level 'getDayTime|DefaultClock|dimension\(|dimensionType' 10
+          jp net.minecraft.resources.ResourceKey 'location|identifier' 5
+          jp net.minecraft.client.renderer.BiomeColors 'static int' 10
+          jp net.minecraft.client.player.AbstractClientPlayer 'Skin' 5
+          jp net.minecraft.client.gui.components.PlayerFaceRenderer 'draw' 10
+          jp net.minecraft.client.input.MouseButtonEvent 'button|x\(' 5
+          jp net.minecraft.client.input.CharacterEvent '.' 10
+          jp net.minecraft.client.input.InputWithModifiers '.' 5
+          for c in net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper net.fabricmc.fabric.api.resource.v1.ResourceLoader net.fabricmc.fabric.api.resource.ResourceManagerHelper net.fabricmc.fabric.api.resource.ResourcePackActivationType net.fabricmc.fabric.api.resource.v1.pack.PackActivationType; do jp $c 'static|void|render|register' 20; done
+          unzip -p "$(find ~/.gradle/caches -name 'minecraft-client.jar' -path '*1.21.11*' | head -1)" version.json
