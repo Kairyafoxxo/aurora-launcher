@@ -6,9 +6,15 @@ A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust an
 
 - **Home**: the selected instance's art fills the window, with its name, a Launch button, and your recent instances as large art cards underneath. Click a card to switch, double-click to launch.
 - **Instances**: separate game folders with their own version, mods, worlds and settings. Group them, favorite them, give them one of 13 pixel icons or your own image, duplicate or delete them. Each one gets its own generated aurora scene as banner art, or any image you choose.
-- **Fabric and Legacy Fabric**: pick any loader version, or go vanilla. Old versions such as 1.8.9 use Legacy Fabric automatically.
+- **Mod loaders**: Fabric, Quilt, Forge, NeoForge and Legacy Fabric, any loader version, or vanilla. Forge and NeoForge are installed by their official installers the first time you play (old Forge such as 1.8.9 is unpacked directly). Old versions such as 1.8.9 pick Legacy Fabric automatically when you choose Fabric.
 - **Aurora Client**: the in-game client (below), installed and kept up to date by the launcher, with a curated set of mods you pick by category.
-- **Modpacks**: import `.mrpack` files (button, or drag the file onto the window), or install packs straight from Modrinth. Files are checked against their SHA-512/SHA-1 hashes, and paths and download hosts are validated so a pack can't write outside its instance or download from arbitrary servers.
+- **Modpacks**: import Modrinth `.mrpack` files and CurseForge modpack `.zip` files (button, or drag the file onto the window), or install packs straight from Modrinth or CurseForge. Fabric, Quilt, Forge and NeoForge packs all work. Files are checked against their SHA-512/SHA-1 hashes, and paths and download hosts are validated so a pack can't write outside its instance or download from arbitrary servers.
+- **CurseForge**: with a free CurseForge API key (Settings → Launcher), the Browse page can switch to CurseForge for mods, modpacks, resource packs and shaders. Files whose authors block other launchers are listed so you can download them yourself.
+- **Servers**: your favorite servers plus every server saved in your instances, with live player counts, ping, version and MOTD. Join one and the instance launches straight into it.
+- **Crash reporter**: when the game crashes, Aurora explains the likely cause (missing mod dependencies, out of memory, wrong Java, two mods conflicting, graphics drivers) and what to do, with the important part of the crash report.
+- **Repair and backups**: repair re-checks every game file and downloads anything damaged. Settings backups save mod configs, options and the server list, automatically once a day and whenever you ask, and restore in one click.
+- **Discord**: shows what you're playing on your Discord profile (needs a Discord application ID, see Settings → Launcher).
+- **Settings search**: find any launcher setting by typing.
 - **Modrinth browser**: search mods, modpacks, resource packs and shaders. Results are filtered to the target instance's Minecraft version. Required dependencies install automatically; pick older versions from the Versions list.
 - **Mod management**: turn mods, resource packs and shaders on or off, delete them, or drop `.jar`/`.zip` files onto an instance.
 - **Per-instance settings**: memory, Java path, JVM arguments, game arguments, window size, fullscreen, Minecraft and loader version.
@@ -56,13 +62,19 @@ Aurora Client is a Fabric mod that ships inside the launcher. Turn it on per ins
 
 - **Right Shift** opens Aurora settings, with tabs for HUD, Features, Chat, Crosshair, Waypoints, Cape and Theme.
 - **C** zooms (hold). Zoom level and smooth zoom are in settings.
-- **V** toggles sprint, once Toggle sprint is turned on in settings.
+- **V** toggles sprint and **G** toggles sneak, once they're turned on in settings.
 - **B** drops a waypoint where you're standing.
-- All four keys can be changed in Minecraft's Controls settings, under "Aurora Client".
+- **Left Alt** (hold) is freelook, once it's turned on in settings.
+- All of these keys can be changed in Minecraft's Controls settings, under "Aurora Client".
 
 **Features**
 
 - HUD widgets: FPS, coordinates and facing, sprint status, clicks per second, keystrokes (WASD, mouse buttons with CPS, space bar), armor durability with item icons, potion effects, a compass bar and a minimap. Drag them anywhere with **Edit HUD layout**, scroll over a widget to resize it, and right-click a widget to show or hide it. Positions are saved as fractions of the screen, so they survive resizing.
+- More widgets: ping, memory use, biome, clock, world time and day, speed, server address, session time, and for PvP: combo counter, reach, target (name, health, distance), and held item, arrow and potion counts.
+- PvP: toggle sneak, freelook (off by default, and switched off automatically on servers that ban it, such as Hypixel), always-on hit particles, and AutoGG for Hypixel-style minigames (off by default).
+- Visuals: hide the pumpkin overlay, vignette, portal swirl (26.4), boss bar, scoreboard and titles (26.4); no hurt camera; low fire.
+- Death waypoints mark where you last died in each dimension.
+- Friends, messages and cosmetics other players can see come from Essential, which you can add as a curated category on 26.4 (Essential needs Forge on 1.8.9).
 - Minimap: a top-down map of the blocks around you with your waypoints on it. Zoom is in settings.
 - Waypoints: press **B** to drop one; rename, recolor, hide or delete them on the Waypoints tab. They're saved per world or server and per dimension, and show on the compass and minimap.
 - Custom crosshair: cross, dot, cross with dot, T or square, with size, gap, thickness, color and outline. Replaces the vanilla crosshair in first person.

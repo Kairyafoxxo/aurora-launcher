@@ -277,9 +277,15 @@ mod tests {
         let p = make_pack(t.path(), &bad_host, &[]);
         assert!(client_downloads(&read_index(&p).unwrap(), &t.path().join("g")).is_err());
 
-        let forge = INDEX.replace("fabric-loader", "neoforge");
+        // NeoForge and Forge packs are supported now; Forge versions get the Minecraft prefix.
+        let neo = INDEX.replace("fabric-loader", "neoforge");
+        let p = make_pack(t.path(), &neo, &[]);
+        let s = summarize(&p).unwrap();
+        assert!(s.supported);
+        assert_eq!(s.loader, "NeoForge");
+        let forge = INDEX.replace("\"fabric-loader\":\"0.16.9\"", "\"forge\":\"52.0.1\"");
         let p = make_pack(t.path(), &forge, &[]);
-        assert!(!summarize(&p).unwrap().supported);
+        assert_eq!(summarize(&p).unwrap().loader_version.as_deref(), Some("1.21.1-52.0.1"));
 
         let p = make_pack(t.path(), INDEX, &[("overrides/../../escape.txt", b"x")]);
         assert!(extract_overrides(&p, &t.path().join("g2")).is_err());
