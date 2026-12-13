@@ -19,20 +19,13 @@ jobs:
           set +e
           JARS=$(find ~/.gradle/caches -name '*.jar' -size +5M 2>/dev/null)
           for J in $JARS; do unzip -l "$J" 2>/dev/null | grep -q ' net/minecraft/client/Minecraft.class' && M="$J"; done
-          echo "MODERN $M"
-          jp() { echo "=== $2"; javap -cp "$1" -public "$2" 2>&1 | grep -E "$3" | head -${4:-40}; }
-          echo "--- texture package"; unzip -l $M | grep -oE 'net/minecraft/client/renderer/texture/[A-Za-z$]+\.class' | sort
-          unzip -l $M | grep -oE 'net/minecraft/client/[a-z/]*Map[A-Za-z]*\.class' | sort
-          for c in net.minecraft.client.renderer.texture.TextureProvider 'net.minecraft.client.renderer.texture.TextureProvider$IntermediaryResources' net.minecraft.client.renderer.texture.TextureHandle net.minecraft.client.renderer.texture.AbstractTexture net.minecraft.client.renderer.texture.DynamicTextureProvider net.minecraft.client.renderer.texture.SimpleTextureHandle net.minecraft.client.renderer.texture.TextureContents; do jp $M "$c" '.' 60; done
-          for c in $(unzip -l $M | grep -oE 'net/minecraft/client/[a-z/]*(MapTextureManager|MapRenderer)[A-Za-z$]*\.class' | sed 's/\.class//;s#/#.#g'); do echo "##### $c"; javap -cp $M -p "$c" | head -40; done
-          echo "--- MapTextureManager bytecode"; javap -cp $M -c -p net.minecraft.client.resources.MapTextureManager 2>&1 | grep -E 'invoke|new |Method|public|private' | head -120
-          echo "--- renderpearl"; unzip -l $M | grep -oE 'com/mojang/renderpearl/api/[a-z/]*(GpuDevice|CommandEncoder|GpuTexture|GpuSampler|TextureFormat|FilterMode|AddressMode)[A-Za-z$]*\.class' | sort -u
-          for c in com.mojang.renderpearl.api.GpuDevice com.mojang.renderpearl.api.CommandEncoder com.mojang.renderpearl.api.textures.GpuTexture com.mojang.renderpearl.api.textures.GpuTextureView com.mojang.renderpearl.api.textures.GpuSampler; do jp $M $c '.' 50; done
-          jp $M com.mojang.blaze3d.systems.RenderSystem 'getDevice|Sampler|sampler' 20
-          unzip -l $M | grep -oE '[a-zA-Z/]*SamplerCache[A-Za-z$]*\.class'
+          for c in net.minecraft.client.renderer.texture.TextureResources 'net.minecraft.client.resources.MapTextureManager$MapInstance' net.minecraft.client.renderer.texture.TextureManager; do echo "##### $c"; javap -cp $M -c -p "$c" | grep -E 'invoke|getstatic|new |  (public|private|protected|static)|^ *[a-z].*\(' | head -150; done
+          for c in com.mojang.renderpearl.api.device.GpuDevice com.mojang.renderpearl.api.commands.CommandEncoder com.mojang.blaze3d.systems.SamplerCache com.mojang.renderpearl.api.textures.FilterMode com.mojang.renderpearl.api.textures.AddressMode com.mojang.renderpearl.api.GpuFormat; do echo "=== $c"; javap -cp $M -public $c | head -60; done
       - name: Textures
+        if: false
         run: |
           for J in $(find ~/.gradle/caches -name 'minecraft-client.jar' -path '*26.4*'); do mkdir -p tex && (cd tex && unzip -q -o "$J" 'assets/minecraft/textures/entity/*'); break; done
           ls tex/assets/minecraft/textures/entity | head
       - uses: actions/upload-artifact@v4
+        if: false
         with: { name: tex264, path: tex/assets/minecraft/textures/entity }
