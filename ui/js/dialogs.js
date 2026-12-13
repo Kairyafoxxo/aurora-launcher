@@ -53,6 +53,8 @@ export function categoryChips(selected, onChange) {
   return wrap;
 }
 
+export const LOADER_NAMES = { vanilla: "Vanilla", fabric: "Fabric", legacyfabric: "Legacy Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" };
+
 export async function newInstanceDialog() {
   let snapshots = S.settings.launcher.show_snapshots;
   let loader = "fabric";
@@ -69,7 +71,7 @@ export async function newInstanceDialog() {
   const create = h("button.btn.primary", { disabled: true }, "Create instance");
   const clientBox = h("section.client-box");
 
-  const LOADERS = [["vanilla", "Vanilla"], ["fabric", "Fabric"], ["legacyfabric", "Legacy Fabric"]];
+  const LOADERS = [["vanilla", "Vanilla"], ["fabric", "Fabric"], ["quilt", "Quilt"], ["forge", "Forge"], ["neoforge", "NeoForge"], ["legacyfabric", "Legacy Fabric"]];
   const loaderSeg = h("div.seg");
   const drawSeg = () => loaderSeg.replaceChildren(...LOADERS.map(([l, label]) =>
     h("button", { type: "button", "aria-pressed": String(l === loader), onclick: () => setLoader(l) }, label)));
@@ -78,9 +80,11 @@ export async function newInstanceDialog() {
     loader = l;
     drawSeg();
     loaderField.hidden = l === "vanilla";
-    loaderLabel.textContent = l === "legacyfabric" ? "Legacy Fabric loader" : "Fabric loader";
+    loaderLabel.textContent = `${LOADER_NAMES[l] || "Fabric"} version`;
     loadLoaders();
     drawClient();
+    const hint = document.getElementById("forge-hint");
+    if (hint) hint.hidden = !(l === "forge" || l === "neoforge");
   }
 
   function drawClient() {
@@ -122,7 +126,7 @@ export async function newInstanceDialog() {
     try {
       const list = await call("fabric_loaders", { mc: version.value, flavorName: loader });
       if (!list.length) {
-        loaderVersion.replaceChildren(h("option", { value: "" }, `${loader === "legacyfabric" ? "Legacy Fabric" : "Fabric"} doesn't support this version`));
+        loaderVersion.replaceChildren(h("option", { value: "" }, `${LOADER_NAMES[loader]} doesn't support this version`));
         create.disabled = true;
         return;
       }
@@ -131,7 +135,8 @@ export async function newInstanceDialog() {
       loaderVersion.replaceChildren(...list.slice(0, 40).map((l) =>
         h("option", { value: l.version, selected: l === stable }, l === stable ? `${l.version} (recommended)` : l.version)));
     } catch {
-      loaderVersion.replaceChildren(h("option", { value: "" }, "Latest (couldn't load list)"));
+      loaderVersion.replaceChildren(h("option", { value: "" }, `${LOADER_NAMES[loader]} doesn't support this version`));
+      create.disabled = loader === "forge" || loader === "neoforge";
     }
   }
   version.addEventListener("change", onVersion);
@@ -143,11 +148,12 @@ export async function newInstanceDialog() {
     wide: true,
     body: h("div.form",
       h("div.field", h("label", "Name"), name),
+      h("div.field", h("label", "Mod loader"), loaderSeg),
       h("div.two",
         h("div.field", h("label", "Minecraft version"), version,
           h("label.row.small.muted", switchEl(snapshots, (v) => { snapshots = v; loadVersions(); }, "Show snapshots"), "Show snapshots")),
-        h("div.field", h("label", "Mod loader"), loaderSeg)),
-      loaderField,
+        loaderField),
+      h("p.hint", { hidden: true, id: "forge-hint" }, "Forge and NeoForge are installed the first time you play, which takes a minute or two."),
       clientBox,
       h("div.field", h("label", "Group"), groupEl, groupList),
       h("div.field", h("label", "Icon"), iconPicker(icon, (n) => (icon = n)))),
@@ -183,7 +189,7 @@ export async function newInstanceDialog() {
 // ---------- .mrpack import ----------
 
 export async function pickMrpack() {
-  const path = await dialog.open({ multiple: false, filters: [{ name: "Modrinth modpack", extensions: ["mrpack"] }] });
+  const path = await dialog.open({ multiple: false, filters: [{ name: "Modpack (Modrinth .mrpack or CurseForge .zip)", extensions: ["mrpack", "zip"] }] });
   if (path) importDialog(path);
 }
 

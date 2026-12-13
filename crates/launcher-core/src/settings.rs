@@ -90,6 +90,8 @@ pub struct LauncherOptions {
     pub discord_presence: bool,
     /// The Discord application whose name and art the presence shows.
     pub discord_app_id: String,
+    /// CurseForge API key (CurseForge requires one for search and downloads).
+    pub curseforge_api_key: String,
 }
 
 impl Default for LauncherOptions {
@@ -102,6 +104,7 @@ impl Default for LauncherOptions {
             check_updates: true,
             discord_presence: true,
             discord_app_id: option_env!("AURORA_DISCORD_APP_ID").unwrap_or("").to_string(),
+            curseforge_api_key: String::new(),
         }
     }
 }

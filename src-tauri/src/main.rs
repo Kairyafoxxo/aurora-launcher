@@ -58,6 +58,7 @@ fn main() {
             commands::modrinth_install,
             commands::modrinth_install_modpack,
             commands::installed_projects,
+            commands::curseforge_available,
             commands::list_accounts,
             commands::ms_login_start,
             commands::ms_login_cancel,

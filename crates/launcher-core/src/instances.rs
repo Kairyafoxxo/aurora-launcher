@@ -15,6 +15,9 @@ pub enum Loader {
     Fabric { version: String },
     /// Legacy Fabric, for old versions such as 1.8.9.
     LegacyFabric { version: String },
+    Quilt { version: String },
+    Forge { version: String },
+    NeoForge { version: String },
 }
 
 impl Loader {
@@ -23,7 +26,37 @@ impl Loader {
         match self {
             Loader::Fabric { version } => Some((crate::fabric::Flavor::Fabric, version)),
             Loader::LegacyFabric { version } => Some((crate::fabric::Flavor::LegacyFabric, version)),
-            Loader::Vanilla => None,
+            Loader::Quilt { version } => Some((crate::fabric::Flavor::Quilt, version)),
+            _ => None,
+        }
+    }
+
+    /// Forge or NeoForge and its version, if this is one of those.
+    pub fn forge(&self) -> Option<(crate::forge::Kind, &str)> {
+        match self {
+            Loader::Forge { version } => Some((crate::forge::Kind::Forge, version)),
+            Loader::NeoForge { version } => Some((crate::forge::Kind::NeoForge, version)),
+            _ => None,
+        }
+    }
+
+    /// The name players know the loader by.
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            Loader::Vanilla => "Vanilla",
+            Loader::Fabric { .. } => "Fabric",
+            Loader::LegacyFabric { .. } => "Legacy Fabric",
+            Loader::Quilt { .. } => "Quilt",
+            Loader::Forge { .. } => "Forge",
+            Loader::NeoForge { .. } => "NeoForge",
+        }
+    }
+
+    /// Modrinth loader names whose mods work here (Quilt also runs Fabric mods).
+    pub fn modrinth_names(&self) -> Vec<&'static str> {
+        match self {
+            Loader::Quilt { .. } => vec!["quilt", "fabric"],
+            other => other.modrinth_name().into_iter().collect(),
         }
     }
     /// Modrinth's loader name, used to filter mods.
@@ -31,6 +64,9 @@ impl Loader {
         match self {
             Loader::Fabric { .. } => Some("fabric"),
             Loader::LegacyFabric { .. } => Some("legacy-fabric"),
+            Loader::Quilt { .. } => Some("quilt"),
+            Loader::Forge { .. } => Some("forge"),
+            Loader::NeoForge { .. } => Some("neoforge"),
             Loader::Vanilla => None,
         }
     }

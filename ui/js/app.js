@@ -41,7 +41,7 @@ function dragAndDrop() {
   listen("tauri://drag-drop", async (p) => {
     zone.classList.remove("show");
     const paths = p.paths || [];
-    const pack = paths.find((f) => f.toLowerCase().endsWith(".mrpack"));
+    const pack = paths.find((f) => f.toLowerCase().endsWith(".mrpack")) || (!t && paths.find((f) => f.toLowerCase().endsWith(".zip")));
     if (pack) return importDialog(pack);
     const t = target();
     if (!t) return toast("Drop .mrpack files here to import modpacks. To add mods, open an instance's Mods tab first.");
@@ -73,6 +73,16 @@ async function main() {
     });
   }
   listen("login-finished", () => refreshAccounts());
+  listen("pack-blocked", (p) => {
+    const inst = S.instances.find((i) => i.id === p.id);
+    modal({
+      title: "Some files need downloading by hand",
+      body: h("div.form",
+        h("p", `The authors of these files don't allow other launchers to download them. Download each from CurseForge and drop it on ${inst?.name || "the instance"}'s Mods tab.`),
+        h("pre.crash-excerpt", p.files.join("\n")),
+        h("p.small.muted", "The list is also saved as manual-downloads.txt in the instance folder.")),
+    });
+  });
   dragAndDrop();
 
   // Frost the navbar once content scrolls under it.

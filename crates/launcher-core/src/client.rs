@@ -414,11 +414,7 @@ pub async fn prepare(
 }
 
 fn loader_name(l: &Loader) -> &'static str {
-    match l {
-        Loader::Vanilla => "Vanilla",
-        Loader::Fabric { .. } => "Fabric",
-        Loader::LegacyFabric { .. } => "Legacy Fabric",
-    }
+    l.display_name()
 }
 
 #[cfg(test)]

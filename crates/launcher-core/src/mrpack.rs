@@ -79,16 +79,21 @@ pub fn read_index(path: &Path) -> Result<PackIndex> {
     Ok(idx)
 }
 
-/// Works out the loader. Only vanilla and Fabric are supported.
+/// Works out the loader from the pack's dependencies.
 pub fn loader_of(idx: &PackIndex) -> std::result::Result<Loader, String> {
-    for other in ["quilt-loader", "forge", "neoforge"] {
-        if idx.dependencies.contains_key(other) {
-            return Err(format!("This pack needs {other}. Aurora supports Fabric packs only for now."));
-        }
-    }
-    Ok(match idx.dependencies.get("fabric-loader") {
-        Some(v) => Loader::Fabric { version: v.clone() },
-        None => Loader::Vanilla,
+    let d = &idx.dependencies;
+    Ok(if let Some(v) = d.get("fabric-loader") {
+        Loader::Fabric { version: v.clone() }
+    } else if let Some(v) = d.get("quilt-loader") {
+        Loader::Quilt { version: v.clone() }
+    } else if let Some(v) = d.get("neoforge") {
+        Loader::NeoForge { version: v.clone() }
+    } else if let Some(v) = d.get("forge") {
+        // Modrinth lists only Forge's own number; Forge's maven wants "<mc>-<forge>".
+        let mc = d.get("minecraft").cloned().unwrap_or_default();
+        Loader::Forge { version: if v.starts_with(&format!("{mc}-")) { v.clone() } else { format!("{mc}-{v}") } }
+    } else {
+        Loader::Vanilla
     })
 }
 
@@ -96,9 +101,11 @@ pub fn summarize(path: &Path) -> Result<PackSummary> {
     let idx = read_index(path)?;
     let mc = idx.dependencies.get("minecraft").cloned().unwrap_or_default();
     let (loader, loader_version, problem) = match loader_of(&idx) {
-        Ok(Loader::Fabric { version }) => ("Fabric".to_string(), Some(version), None),
-        Ok(Loader::LegacyFabric { version }) => ("Legacy Fabric".to_string(), Some(version), None),
         Ok(Loader::Vanilla) => ("Vanilla".to_string(), None, None),
+        Ok(l) => {
+            let v = l.fabric().map(|(_, v)| v.to_string()).or_else(|| l.forge().map(|(_, v)| v.to_string()));
+            (l.display_name().to_string(), v, None)
+        }
         Err(e) => ("Unsupported".to_string(), None, Some(e)),
     };
     let problem = problem.or_else(|| mc.is_empty().then(|| "The pack doesn't say which Minecraft version it needs.".into()));

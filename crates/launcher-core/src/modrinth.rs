@@ -103,10 +103,14 @@ pub async fn search(client: &reqwest::Client, q: &SearchQuery) -> Result<SearchR
     if let Some(v) = q.game_version.as_ref().filter(|v| !v.is_empty()) {
         facets.push(vec![format!("versions:{v}")]);
     }
-    if q.project_type == "mod" || q.project_type == "modpack" {
-        // Only Fabric is supported, so only show Fabric mods and packs.
+    if q.project_type == "mod" {
+        // The target instance's loader(s), comma-separated (Quilt also runs Fabric mods).
         let l = q.loader.clone().unwrap_or_else(|| "fabric".into());
-        facets.push(vec![format!("categories:{l}")]);
+        facets.push(l.split(',').map(|x| format!("categories:{}", x.trim())).collect());
+    } else if q.project_type == "modpack" {
+        // Packs Aurora can install.
+        let l = q.loader.clone().unwrap_or_else(|| "fabric,quilt,forge,neoforge".into());
+        facets.push(l.split(',').map(|x| format!("categories:{}", x.trim())).collect());
     }
     let facets = serde_json::to_string(&facets)?;
     let url = format!(
@@ -176,12 +180,12 @@ pub fn load_index(paths: &Paths, id: &str) -> ContentIndex {
     idx
 }
 
-fn save_index(paths: &Paths, id: &str, idx: &ContentIndex) -> Result<()> {
+pub(crate) fn save_index(paths: &Paths, id: &str, idx: &ContentIndex) -> Result<()> {
     std::fs::write(index_path(paths, id), serde_json::to_vec_pretty(idx)?)?;
     Ok(())
 }
 
-fn folder_for(project_type: &str) -> Result<&'static str> {
+pub(crate) fn folder_for(project_type: &str) -> Result<&'static str> {
     match project_type {
         "mod" => Ok("mods"),
         "resourcepack" => Ok("resourcepacks"),
@@ -192,7 +196,7 @@ fn folder_for(project_type: &str) -> Result<&'static str> {
 
 fn loaders_for(project_type: &str, inst: &Instance) -> Vec<&'static str> {
     match project_type {
-        "mod" => inst.loader.modrinth_name().into_iter().collect(),
+        "mod" => inst.loader.modrinth_names(),
         _ => vec![],
     }
 }

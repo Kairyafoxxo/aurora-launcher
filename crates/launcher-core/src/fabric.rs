@@ -13,6 +13,8 @@ pub enum Flavor {
     Fabric,
     /// Legacy Fabric, for 1.3–1.13.2 (1.8.9 and friends).
     LegacyFabric,
+    /// Quilt: a Fabric fork with the same profile format (meta.quiltmc.org).
+    Quilt,
 }
 
 impl Flavor {
@@ -20,6 +22,7 @@ impl Flavor {
         match self {
             Flavor::Fabric => "https://meta.fabricmc.net/v2",
             Flavor::LegacyFabric => "https://meta.legacyfabric.net/v2",
+            Flavor::Quilt => "https://meta.quiltmc.org/v3",
         }
     }
 
@@ -27,13 +30,15 @@ impl Flavor {
         match self {
             Flavor::Fabric => "Fabric",
             Flavor::LegacyFabric => "Legacy Fabric",
+            Flavor::Quilt => "Quilt",
         }
     }
 
-    fn id_prefix(self) -> &'static str {
+    pub(crate) fn id_prefix(self) -> &'static str {
         match self {
             Flavor::Fabric => "fabric-loader",
             Flavor::LegacyFabric => "legacyfabric-loader",
+            Flavor::Quilt => "quilt-loader",
         }
     }
 }
@@ -65,7 +70,14 @@ pub async fn game_versions(client: &reqwest::Client, flavor: Flavor) -> Result<V
 pub async fn loader_versions(client: &reqwest::Client, flavor: Flavor, mc: &str) -> Result<Vec<LoaderVersion>> {
     let v: Vec<LoaderEntry> =
         http::get_json(client, &format!("{}/versions/loader/{}", flavor.meta(), urlencoding::encode(mc))).await?;
-    Ok(v.into_iter().map(|e| e.loader).collect())
+    let mut out: Vec<LoaderVersion> = v.into_iter().map(|e| e.loader).collect();
+    if flavor == Flavor::Quilt {
+        // Quilt has no "stable" flag; pre-releases say so in the version.
+        for l in out.iter_mut() {
+            l.stable = !l.version.contains("-beta") && !l.version.contains("-alpha") && !l.version.contains("-rc");
+        }
+    }
+    Ok(out)
 }
 
 /// Newest stable loader for a Minecraft version (falls back to newest of any kind).

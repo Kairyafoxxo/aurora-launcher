@@ -64,12 +64,30 @@ async fn fabric_json(paths: &Paths, client: &reqwest::Client, flavor: fabric::Fl
     Ok(j)
 }
 
-/// Installs (or verifies) a version. `loader` adds Fabric or Legacy Fabric on top.
+/// A mod loader profile layered on top of vanilla.
+#[derive(Debug, Clone)]
+pub enum LoaderProfile<'a> {
+    /// Fabric, Legacy Fabric or Quilt, fetched from their meta servers.
+    Fabric(fabric::Flavor, &'a str),
+    /// A profile already installed in versions/ (Forge, NeoForge).
+    Installed(String),
+}
+
+impl<'a> LoaderProfile<'a> {
+    pub fn of(loader: &'a crate::instances::Loader) -> Option<Self> {
+        if let Some((kind, v)) = loader.forge() {
+            return Some(LoaderProfile::Installed(crate::forge::profile_id(kind, v)));
+        }
+        loader.fabric().map(|(f, v)| LoaderProfile::Fabric(f, v))
+    }
+}
+
+/// Installs (or verifies) a version. `loader` adds a mod loader on top.
 pub async fn prepare(
     paths: &Paths,
     client: &reqwest::Client,
     mc: &str,
-    loader: Option<(fabric::Flavor, &str)>,
+    loader: Option<LoaderProfile<'_>>,
     game_dir: &Path,
     concurrency: usize,
     rep: &Reporter,
@@ -83,15 +101,15 @@ pub async fn repair(
     paths: &Paths,
     client: &reqwest::Client,
     mc: &str,
-    loader: Option<(fabric::Flavor, &str)>,
+    loader: Option<LoaderProfile<'_>>,
     game_dir: &Path,
     concurrency: usize,
     rep: &Reporter,
 ) -> Result<Prepared> {
     rep.report("Clearing cached version files", 0, 1);
     let _ = std::fs::remove_file(paths.version_json(mc));
-    if let Some((flavor, l)) = loader {
-        let _ = std::fs::remove_dir_all(paths.version_dir(&fabric::profile_id(flavor, mc, l)));
+    if let Some(LoaderProfile::Fabric(flavor, l)) = &loader {
+        let _ = std::fs::remove_dir_all(paths.version_dir(&fabric::profile_id(*flavor, mc, l)));
     }
     let _ = std::fs::remove_dir_all(paths.natives(mc));
     prepare_with(paths, client, mc, loader, game_dir, concurrency, rep, true).await
@@ -102,7 +120,7 @@ async fn prepare_with(
     paths: &Paths,
     client: &reqwest::Client,
     mc: &str,
-    loader: Option<(fabric::Flavor, &str)>,
+    loader: Option<LoaderProfile<'_>>,
     game_dir: &Path,
     concurrency: usize,
     rep: &Reporter,
@@ -111,8 +129,12 @@ async fn prepare_with(
     paths.ensure()?;
     rep.report("Fetching version info", 0, 1);
     let vanilla = vanilla_json(paths, client, mc).await?;
-    let json = match loader {
-        Some((flavor, l)) => mojang::merge(vanilla.clone(), fabric_json(paths, client, flavor, mc, l).await?),
+    let json = match &loader {
+        Some(LoaderProfile::Fabric(flavor, l)) => mojang::merge(vanilla.clone(), fabric_json(paths, client, *flavor, mc, l).await?),
+        Some(LoaderProfile::Installed(id)) => {
+            let bytes = std::fs::read(paths.version_json(id)).map_err(|_| Error::other("The mod loader isn't installed yet. Launch again to install it."))?;
+            mojang::merge(vanilla.clone(), serde_json::from_slice(&bytes)?)
+        }
         None => vanilla.clone(),
     };
 
@@ -153,7 +175,12 @@ async fn prepare_with(
             }
         }
     }
-    classpath.push(client_jar.clone());
+    // Forge and NeoForge expect the game jar under their own version name.
+    let jar_on_classpath = match &loader {
+        Some(LoaderProfile::Installed(id)) => paths.version_jar(id),
+        _ => client_jar.clone(),
+    };
+    classpath.push(jar_on_classpath.clone());
 
     // Logging config (has the log4shell fix)
     let mut log_config = None;
@@ -179,6 +206,12 @@ async fn prepare_with(
 
     rep.report("Downloading game files", 0, downloads.len() as u64);
     http::download_all(client, downloads, concurrency, "Downloading game files", rep).await?;
+    if jar_on_classpath != client_jar {
+        let same = std::fs::metadata(&jar_on_classpath).map(|m| m.len()).ok() == std::fs::metadata(&client_jar).map(|m| m.len()).ok();
+        if !same {
+            std::fs::copy(&client_jar, &jar_on_classpath)?;
+        }
+    }
 
     let mut asset_dls = vec![];
     for obj in index.objects.values() {

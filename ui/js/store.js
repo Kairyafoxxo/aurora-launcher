@@ -125,7 +125,7 @@ export const stop = (id) => call("kill_instance", { id });
 export const groups = () => [...new Set(S.instances.map((i) => i.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
 export function loaderText(inst) {
-  const name = { fabric: "Fabric", legacyfabric: "Legacy Fabric" }[inst.loader.type] || "Vanilla";
+  const name = { fabric: "Fabric", legacyfabric: "Legacy Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" }[inst.loader.type] || "Vanilla";
   return `${name} ${inst.mc_version}`;
 }
 

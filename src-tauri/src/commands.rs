@@ -9,7 +9,7 @@ use launcher_core::launch::{self, LaunchOptions};
 use launcher_core::modrinth::{self, SearchQuery, SearchResult, Version};
 use launcher_core::mrpack::{self, PackSummary};
 use launcher_core::settings::{self, Settings};
-use launcher_core::{auth, backups, client, crash, fabric, install, servers, Error, Result};
+use launcher_core::{auth, backups, client, crash, curseforge, fabric, forge, install, servers, Error, Result};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -144,12 +144,29 @@ pub async fn list_versions(state: State<'_, AppState>, snapshots: bool) -> R<Vec
 }
 
 fn flavor(name: &str) -> fabric::Flavor {
-    if name == "legacyfabric" { fabric::Flavor::LegacyFabric } else { fabric::Flavor::Fabric }
+    match name {
+        "legacyfabric" => fabric::Flavor::LegacyFabric,
+        "quilt" => fabric::Flavor::Quilt,
+        _ => fabric::Flavor::Fabric,
+    }
 }
 
+fn forge_kind(name: &str) -> Option<forge::Kind> {
+    match name {
+        "forge" => Some(forge::Kind::Forge),
+        "neoforge" => Some(forge::Kind::NeoForge),
+        _ => None,
+    }
+}
+
+/// Loader versions for any supported loader (Fabric, Legacy Fabric, Quilt, Forge, NeoForge).
 #[tauri::command]
 pub async fn fabric_loaders(state: State<'_, AppState>, mc: String, flavor_name: Option<String>) -> R<Vec<fabric::LoaderVersion>> {
-    fabric::loader_versions(&state.http, flavor(flavor_name.as_deref().unwrap_or("fabric")), &mc).await
+    let name = flavor_name.as_deref().unwrap_or("fabric");
+    if let Some(kind) = forge_kind(name) {
+        return forge::versions(&state.http, kind, &mc).await;
+    }
+    fabric::loader_versions(&state.http, flavor(name), &mc).await
 }
 
 #[derive(Serialize)]
@@ -216,13 +233,25 @@ pub async fn create_instance(
     pack_categories: Option<Vec<String>>,
 ) -> R<InstanceView> {
     let loader = match loader.as_str() {
-        "fabric" | "legacyfabric" => {
+        "fabric" | "legacyfabric" | "quilt" => {
             let fl = flavor(&loader);
             let v = match loader_version.filter(|v| !v.is_empty()) {
                 Some(v) => v,
                 None => fabric::latest_loader(&state.http, fl, &mc_version).await?,
             };
-            if fl == fabric::Flavor::LegacyFabric { Loader::LegacyFabric { version: v } } else { Loader::Fabric { version: v } }
+            match fl {
+                fabric::Flavor::LegacyFabric => Loader::LegacyFabric { version: v },
+                fabric::Flavor::Quilt => Loader::Quilt { version: v },
+                fabric::Flavor::Fabric => Loader::Fabric { version: v },
+            }
+        }
+        "forge" | "neoforge" => {
+            let kind = forge_kind(&loader).unwrap();
+            let v = match loader_version.filter(|v| !v.is_empty()) {
+                Some(v) => v,
+                None => forge::latest(&state.http, kind, &mc_version).await?,
+            };
+            if kind == forge::Kind::Forge { Loader::Forge { version: v } } else { Loader::NeoForge { version: v } }
         }
         _ => Loader::Vanilla,
     };
@@ -328,13 +357,56 @@ pub fn add_local_content(state: State<'_, AppState>, id: String, kind: String, f
 
 #[tauri::command]
 pub fn mrpack_summary(path: String) -> R<PackSummary> {
-    mrpack::summarize(&PathBuf::from(path))
+    let p = PathBuf::from(path);
+    if curseforge::is_pack(&p) {
+        return curseforge::summarize(&p);
+    }
+    mrpack::summarize(&p)
+}
+
+fn cf_key(state: &AppState) -> Result<String> {
+    curseforge::key(&state.settings().launcher.curseforge_api_key).ok_or_else(|| {
+        Error::other("CurseForge needs an API key. Add yours in Settings → Launcher → CurseForge.")
+    })
+}
+
+/// Whether CurseForge can be used (an API key is set or built in).
+#[tauri::command]
+pub fn curseforge_available(state: State<'_, AppState>) -> bool {
+    curseforge::key(&state.settings().launcher.curseforge_api_key).is_some()
+}
+
+#[derive(Serialize, Clone)]
+struct PackBlocked {
+    id: String,
+    files: Vec<String>,
+}
+
+/// Tells the UI about files a CurseForge pack's authors don't let other launchers download.
+fn report_blocked(app: &AppHandle, state: &AppState, inst: &Instance, files: Vec<String>) {
+    if files.is_empty() {
+        return;
+    }
+    let list = files.join("\n");
+    let _ = std::fs::write(state.paths.instance(&inst.id).join("manual-downloads.txt"), &list);
+    let _ = app.emit("pack-blocked", PackBlocked { id: inst.id.clone(), files });
 }
 
 #[tauri::command]
 pub async fn import_mrpack(app: AppHandle, state: State<'_, AppState>, path: String, name: Option<String>, group: Option<String>) -> R<InstanceView> {
     let rep = reporter(&app, format!("import:{path}"));
-    let i = mrpack::import(&state.paths, &state.http, &PathBuf::from(&path), name, group, state.concurrency(), &rep).await;
+    let p = PathBuf::from(&path);
+    let i = if curseforge::is_pack(&p) {
+        match cf_key(&state) {
+            Ok(key) => curseforge::import(&state.paths, &state.http, &key, &p, name, group, state.concurrency(), &rep).await.map(|(i, blocked)| {
+                report_blocked(&app, &state, &i, blocked);
+                i
+            }),
+            Err(e) => Err(e),
+        }
+    } else {
+        mrpack::import(&state.paths, &state.http, &p, name, group, state.concurrency(), &rep).await
+    };
     if let Err(e) = &i {
         rep.finish(&format!("Import failed: {e}"));
     }
@@ -344,21 +416,30 @@ pub async fn import_mrpack(app: AppHandle, state: State<'_, AppState>, path: Str
 // ---------- Modrinth ----------
 
 #[tauri::command]
-pub async fn modrinth_search(state: State<'_, AppState>, query: SearchQuery) -> R<SearchResult> {
+pub async fn modrinth_search(state: State<'_, AppState>, query: SearchQuery, source: Option<String>) -> R<SearchResult> {
+    if source.as_deref() == Some("curseforge") {
+        return curseforge::search(&state.http, &cf_key(&state)?, &query).await;
+    }
     modrinth::search(&state.http, &query).await
 }
 
 /// Versions of a project, filtered to what fits the instance (if one is given).
 #[tauri::command]
 pub async fn modrinth_versions(state: State<'_, AppState>, project_id: String, instance: Option<String>, project_type: String) -> R<Vec<Version>> {
+    if curseforge::is_cf(&project_id) {
+        let key = cf_key(&state)?;
+        let i = instance.map(|id| instances::get(&state.paths, &id)).transpose()?;
+        let loader = i.as_ref().filter(|_| project_type == "mod").and_then(|i| i.loader.modrinth_name());
+        return curseforge::versions(&state.http, &key, &project_id, loader, i.as_ref().map(|i| i.mc_version.as_str())).await;
+    }
     match instance {
         Some(id) => {
             let i = instances::get(&state.paths, &id)?;
-            let loaders: Vec<&str> = if project_type == "mod" { i.loader.modrinth_name().into_iter().collect() } else { vec![] };
+            let loaders: Vec<&str> = if project_type == "mod" { i.loader.modrinth_names() } else { vec![] };
             modrinth::versions(&state.http, &project_id, &loaders, &[&i.mc_version]).await
         }
         None => {
-            let loaders: Vec<&str> = if project_type == "mod" || project_type == "modpack" { vec!["fabric"] } else { vec![] };
+            let loaders: Vec<&str> = if project_type == "mod" { vec!["fabric"] } else { vec![] };
             modrinth::versions(&state.http, &project_id, &loaders, &[]).await
         }
     }
@@ -368,7 +449,14 @@ pub async fn modrinth_versions(state: State<'_, AppState>, project_id: String, i
 pub async fn modrinth_install(app: AppHandle, state: State<'_, AppState>, instance: String, project_id: String, version_id: Option<String>) -> R<Vec<String>> {
     let i = instances::get(&state.paths, &instance)?;
     let rep = reporter(&app, format!("install:{project_id}"));
-    let r = modrinth::install_into(&state.paths, &state.http, &i, &project_id, version_id.as_deref(), &rep).await;
+    let r = if curseforge::is_cf(&project_id) {
+        match cf_key(&state) {
+            Ok(key) => curseforge::install_into(&state.paths, &state.http, &key, &i, &project_id, version_id.as_deref(), &rep).await,
+            Err(e) => Err(e),
+        }
+    } else {
+        modrinth::install_into(&state.paths, &state.http, &i, &project_id, version_id.as_deref(), &rep).await
+    };
     if let Err(e) = &r {
         rep.finish(&format!("Install failed: {e}"));
     }
@@ -378,7 +466,19 @@ pub async fn modrinth_install(app: AppHandle, state: State<'_, AppState>, instan
 #[tauri::command]
 pub async fn modrinth_install_modpack(app: AppHandle, state: State<'_, AppState>, project_id: String, version_id: Option<String>, group: Option<String>) -> R<InstanceView> {
     let rep = reporter(&app, format!("pack:{project_id}"));
-    let r = modrinth::install_modpack(&state.paths, &state.http, &project_id, version_id.as_deref(), group, state.concurrency(), &rep).await;
+    let r = if curseforge::is_cf(&project_id) {
+        match cf_key(&state) {
+            Ok(key) => curseforge::install_modpack(&state.paths, &state.http, &key, &project_id, version_id.as_deref(), group, state.concurrency(), &rep)
+                .await
+                .map(|(i, blocked)| {
+                    report_blocked(&app, &state, &i, blocked);
+                    i
+                }),
+            Err(e) => Err(e),
+        }
+    } else {
+        modrinth::install_modpack(&state.paths, &state.http, &project_id, version_id.as_deref(), group, state.concurrency(), &rep).await
+    };
     if let Err(e) = &r {
         rep.finish(&format!("Install failed: {e}"));
     }
@@ -488,6 +588,21 @@ pub fn get_log(state: State<'_, AppState>, id: String) -> Vec<String> {
     state.logs.lock().unwrap().get(&id).map(|b| b.iter().cloned().collect()).unwrap_or_default()
 }
 
+/// The instance's or launcher's Java if one is set, else the runtime this version asks for.
+async fn pick_java(
+    state: &AppState,
+    inst: &Instance,
+    settings: &Settings,
+    prepared: &install::Prepared,
+    rep: &launcher_core::progress::Reporter,
+) -> Result<PathBuf> {
+    let java_override = inst.settings.java_path.clone().or(settings.java.java_path.clone()).filter(|p| !p.trim().is_empty());
+    Ok(match java_override {
+        Some(p) => PathBuf::from(p),
+        None => java::ensure_runtime(&state.paths, &state.http, &prepared.java_component, prepared.java_major, state.concurrency(), rep).await?,
+    })
+}
+
 /// Re-downloads anything damaged or missing for an instance and reinstalls Aurora Client.
 #[tauri::command]
 pub async fn repair_instance(app: AppHandle, state: State<'_, AppState>, id: String) -> R<()> {
@@ -499,7 +614,7 @@ pub async fn repair_instance(app: AppHandle, state: State<'_, AppState>, id: Str
     let game_dir = instances::game_dir(&state.paths, &id);
     let rep = reporter(&app, format!("repair:{id}"));
     let result: Result<()> = async {
-        install::repair(&state.paths, &state.http, &inst.mc_version, inst.loader.fabric(), &game_dir, state.concurrency(), &rep).await?;
+        install::repair(&state.paths, &state.http, &inst.mc_version, install::LoaderProfile::of(&inst.loader), &game_dir, state.concurrency(), &rep).await?;
         if inst.aurora_client {
             let dirs = state.client_jars.lock().unwrap().clone();
             let theme = client::ThemeSync {
@@ -622,11 +737,20 @@ pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: Str
             state.push_log(&id, format!("[Aurora] Couldn't back up settings: {e}"));
         }
 
+        // Forge and NeoForge: run their installer once, using the Java this version needs.
+        if let Some((kind, v)) = inst.loader.forge() {
+            if !forge::installed(&state.paths, kind, v) {
+                let vanilla = install::prepare(&state.paths, &state.http, &inst.mc_version, None, &game_dir, state.concurrency(), &rep).await?;
+                let java = pick_java(&state, &inst, &settings, &vanilla, &rep).await?;
+                forge::install(&state.paths, &state.http, kind, &inst.mc_version, v, &java, &rep).await?;
+            }
+        }
+
         let prepared = install::prepare(
             &state.paths,
             &state.http,
             &inst.mc_version,
-            inst.loader.fabric(),
+            install::LoaderProfile::of(&inst.loader),
             &game_dir,
             state.concurrency(),
             &rep,
@@ -645,13 +769,7 @@ pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: Str
             client_notes = client::prepare(&state.paths, &state.http, &inst, &dirs, &theme, &rep).await?;
         }
 
-        let java_override = inst.settings.java_path.clone().or(settings.java.java_path.clone()).filter(|p| !p.trim().is_empty());
-        let java = match java_override {
-            Some(p) => PathBuf::from(p),
-            None => {
-                java::ensure_runtime(&state.paths, &state.http, &prepared.java_component, prepared.java_major, state.concurrency(), &rep).await?
-            }
-        };
+        let java = pick_java(&state, &inst, &settings, &prepared, &rep).await?;
 
         let jvm = inst.settings.jvm_args.clone().unwrap_or(settings.java.jvm_args.clone());
         let opts = LaunchOptions {
@@ -690,8 +808,7 @@ pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: Str
         let _ = app.emit("game-started", GameEvent { id: id.clone(), code: None, crash: None });
         crate::discord::playing(&inst.name, &format!("Minecraft {}{}", inst.mc_version, match &inst.loader {
             Loader::Vanilla => String::new(),
-            Loader::Fabric { .. } => " with Fabric".into(),
-            Loader::LegacyFabric { .. } => " with Legacy Fabric".into(),
+            l => format!(" with {}", l.display_name()),
         }));
 
         // Stream stdout and stderr to the UI.

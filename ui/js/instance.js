@@ -4,7 +4,7 @@ import { call, h, svg, toast, toastError, dialog, confirmDialog, fmtBytes, fmtDu
 import { I } from "./icons.js";
 import { S, go, register, tileEl, play, stop, refreshInstances, groups, loaderText, setArt } from "./store.js";
 import { artFor } from "./art.js";
-import { iconPicker, categoryChips, clientSupported } from "./dialogs.js";
+import { iconPicker, categoryChips, clientSupported, LOADER_NAMES } from "./dialogs.js";
 import { instanceMenu, stripView } from "./instances.js";
 
 const CONTENT = {
@@ -310,7 +310,7 @@ register("instance", (main, route) => {
         artArea),
       h("section.form-section", h("h2", "Version"),
         h("div.two", h("div.field", h("label", "Minecraft"), mcSel),
-          draft.loader.type !== "vanilla" ? h("div.field", h("label", draft.loader.type === "legacyfabric" ? "Legacy Fabric loader" : "Fabric loader"), loaderSel) : null),
+          draft.loader.type !== "vanilla" ? h("div.field", h("label", `${LOADER_NAMES[draft.loader.type] || "Fabric"} version`), loaderSel) : null),
         h("p.hint", "Changing the Minecraft version can break mods and worlds. Back up first.")),
       clientSection(),
       h("section.form-section", h("h2", "Memory"),
