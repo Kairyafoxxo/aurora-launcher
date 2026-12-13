@@ -22,6 +22,20 @@ public interface Canvas {
 	default void item(Object stack, int x, int y) {
 	}
 
+	/**
+	 * Draws an ARGB image made in code (the minimap and world map) at (x, y), stretched to dw x dh.
+	 * {@code key} names the texture to reuse; {@code changed} uploads new pixels.
+	 */
+	default void image(String key, int[] argb, int w, int h, boolean changed, int x, int y, int dw, int dh) {
+	}
+
+	/**
+	 * Draws part of a game texture: {@code texture} is a path like "minecraft:textures/entity/pig.png"
+	 * or the version's own texture id (player skins). (u, v, uw, vh) is the region in a tw x th texture.
+	 */
+	default void texture(Object texture, int x, int y, int w, int h, int u, int v, int uw, int vh, int tw, int th) {
+	}
+
 	/** Scales everything drawn until {@link #popScale()}, around (0, 0). */
 	void pushScale(float scale);
 

@@ -91,6 +91,88 @@ final class LegacyState implements GameState {
 		return color == null ? 0 : color.color;
 	}
 
+	// ---------- minimap and world map ----------
+
+	private static final int GRASS = 0x7FB238, FOLIAGE = 0x007C00, WATER = 0x4040FF;
+
+	@Override
+	public int blockColor(int x, int y, int z) {
+		if (mc().world == null) return 0;
+		for (int i = 0; i < 6; i++) {
+			BlockPos pos = new BlockPos(x, y - i, z);
+			if (mc().world.isAir(pos)) return 0;
+			BlockState state = mc().world.getBlockState(pos);
+			MaterialColor color = state.getBlock().getMaterialColor(state);
+			if (color == null || color.color == 0) continue; // glass and other see-through blocks
+			if (color.color == GRASS) return dim(net.minecraft.client.color.world.BiomeColors.getGrassColor(mc().world, pos), 0.9f);
+			if (color.color == FOLIAGE) return dim(net.minecraft.client.color.world.BiomeColors.getFoliageColor(mc().world, pos), 0.82f);
+			if (color.color == WATER) return dim(net.minecraft.client.color.world.BiomeColors.getWaterColor(mc().world, pos), 0.95f);
+			return color.color;
+		}
+		return 0;
+	}
+
+	private static int dim(int rgb, float f) {
+		int r = Math.round(((rgb >> 16) & 255) * f), g = Math.round(((rgb >> 8) & 255) * f), b = Math.round((rgb & 255) * f);
+		return (r << 16) | (g << 8) | b;
+	}
+
+	@Override
+	public boolean isWater(int x, int y, int z) {
+		return mapColor(x, y, z) == WATER;
+	}
+
+	@Override
+	public boolean isAir(int x, int y, int z) {
+		return mc().world == null || mc().world.isAir(new BlockPos(x, y, z));
+	}
+
+	@Override
+	public boolean chunkLoaded(int chunkX, int chunkZ) {
+		return mc().world != null && !mc().world.getChunk(chunkX, chunkZ).isEmpty();
+	}
+
+	@Override
+	public boolean hasCeiling() {
+		return mc().world != null && mc().world.dimension.getType() == -1; // the Nether
+	}
+
+	@Override
+	public java.io.File singleplayerWorldDir() {
+		if (!mc().isIntegratedServerRunning() || mc().getServer() == null) return null;
+		java.io.File saves = new java.io.File(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().toFile(), "saves");
+		return new java.io.File(saves, mc().getServer().getLevelName());
+	}
+
+	@Override
+	public List<dev.aurora.client.common.map.MapEntity> mapEntities(double range) {
+		List<dev.aurora.client.common.map.MapEntity> out = new ArrayList<dev.aurora.client.common.map.MapEntity>();
+		if (mc().world == null || player() == null) return out;
+		ClientPlayerEntity me = player();
+		double r2 = range * range;
+		for (Object o : new ArrayList<Object>(mc().world.loadedEntities)) {
+			if (o == me || !(o instanceof LivingEntity) || o instanceof net.minecraft.entity.decoration.ArmorStandEntity) continue;
+			LivingEntity e = (LivingEntity) o;
+			if (e.isInvisible() || !e.isAlive()) continue;
+			double dx = e.x - me.x, dz = e.z - me.z;
+			if (dx * dx + dz * dz > r2) continue;
+			int kind;
+			Object skin = null;
+			String type;
+			if (e instanceof net.minecraft.client.network.AbstractClientPlayerEntity) {
+				kind = dev.aurora.client.common.map.MapEntity.PLAYER;
+				skin = ((net.minecraft.client.network.AbstractClientPlayerEntity) e).getSkinId();
+				type = "Player";
+			} else {
+				kind = e instanceof net.minecraft.entity.mob.Monster ? dev.aurora.client.common.map.MapEntity.HOSTILE
+						: dev.aurora.client.common.map.MapEntity.PASSIVE;
+				type = net.minecraft.entity.EntityType.getEntityName(e);
+			}
+			out.add(new dev.aurora.client.common.map.MapEntity(kind, type, e.getName().asUnformattedString(), e.x, e.y, e.z, skin));
+		}
+		return out;
+	}
+
 	// ---------- HUD and PvP pack ----------
 
 	/** Set by the attack mixin. */

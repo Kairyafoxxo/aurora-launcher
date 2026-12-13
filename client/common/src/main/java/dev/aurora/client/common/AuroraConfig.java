@@ -104,10 +104,34 @@ public final class AuroraConfig {
 
 	public Crosshair crosshair = new Crosshair();
 	public Chat chat = new Chat();
-	/** Waypoints per world (server address or singleplayer world folder). */
+	/**
+	 * Waypoints from older versions, by world. They now live with each world
+	 * (see map.WorldStore) and move there the first time that world is joined.
+	 */
 	public Map<String, java.util.List<Waypoint>> waypoints = new LinkedHashMap<String, java.util.List<Waypoint>>();
-	/** Blocks per minimap pixel: 1 or 2. */
-	public int minimapZoom = 1;
+	/** Minimap zoom 1..5 (see Minimap.ZOOMS). */
+	public int minimapZoom = 2;
+
+	/** Minimap and world map. */
+	public static final class MapSettings {
+		/** "square" or "round". */
+		public String shape = "square";
+		/** 0 small, 1 medium, 2 large. */
+		public int size = 1;
+		/** Turn the map with the player (off: north is always up). */
+		public boolean rotate = true;
+		public boolean showCoords = true;
+		public boolean showBiome = true;
+		public boolean players = true;
+		public boolean hostile = true;
+		public boolean passive = true;
+		/** Names above icons: "all", "players" or "none". */
+		public String names = "all";
+		/** World map zoom, in screen pixels per block. */
+		public double worldMapScale = 2;
+	}
+
+	public MapSettings map = new MapSettings();
 	/** "none", "aurora", "prism", "ember", "frost", "verdant" or "custom". */
 	public String cape = "none";
 
@@ -200,6 +224,8 @@ public final class AuroraConfig {
 					if (c.chat == null) c.chat = new Chat();
 					if (c.waypoints == null) c.waypoints = new LinkedHashMap<String, java.util.List<Waypoint>>();
 					if (c.cape == null) c.cape = "none";
+					if (c.map == null) c.map = new MapSettings();
+					c.minimapZoom = Math.max(1, Math.min(5, c.minimapZoom));
 					for (Widget w : c.widgets.values()) if (w.scale < 0.5f || w.scale > 2f) w.scale = 1f;
 					c.ensureWidgets();
 					c.zoomFactor = Math.max(1.5f, Math.min(10f, c.zoomFactor));

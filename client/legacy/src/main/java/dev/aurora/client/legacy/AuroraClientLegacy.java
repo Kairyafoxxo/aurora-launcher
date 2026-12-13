@@ -31,6 +31,8 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 	private KeyBinding waypointKey;
 	private KeyBinding sneakKey;
 	private KeyBinding freelookKey;
+	private KeyBinding worldMapKey;
+	private KeyBinding minimapZoomKey;
 	private boolean sprintHeldByUs;
 	private boolean sneakHeldByUs;
 	private int perspectiveBeforeFreelook = -1;
@@ -48,6 +50,9 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 		waypointKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.waypoint", Keyboard.KEY_B, "key.categories.aurora"));
 		sneakKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.toggle_sneak", Keyboard.KEY_G, "key.categories.aurora"));
 		freelookKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.freelook", Keyboard.KEY_LMENU, "key.categories.aurora"));
+		worldMapKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.world_map", Keyboard.KEY_M, "key.categories.aurora"));
+		minimapZoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurora.minimap_zoom", Keyboard.KEY_Z, "key.categories.aurora"));
+		dev.aurora.client.common.map.MobFaces.legacy = true;
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(client -> core.started());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
@@ -89,6 +94,12 @@ public final class AuroraClientLegacy implements ClientModInitializer {
 		}
 		while (sprintKey.wasPressed()) core.features.pressToggleSprint();
 		while (sneakKey.wasPressed()) core.features.pressToggleSneak();
+		while (worldMapKey.wasPressed()) {
+			if (screen == null && client.player != null) core.host.openWorldMap();
+		}
+		while (minimapZoomKey.wasPressed()) {
+			if (screen == null) core.cycleMinimapZoom();
+		}
 		while (waypointKey.wasPressed()) {
 			if (screen == null) core.addWaypointHere();
 		}

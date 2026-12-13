@@ -3,44 +3,47 @@ package dev.aurora.client.common;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Waypoints are saved per world, and each one remembers its dimension. */
+/**
+ * Waypoints belong to one world (see {@link dev.aurora.client.common.map.WorldStore}, which keeps them in the
+ * world's own folder) and each one remembers its dimension.
+ */
 public final class Waypoints {
 	public static final int[] COLORS = {0xFF5B8CFF, 0xFF2FD39A, 0xFFFFB13B, 0xFFEC4899, 0xFFEF4444, 0xFF8B5CF6, 0xFF14B8A6, 0xFFFFFFFF};
 
 	private Waypoints() {
 	}
 
-	public static List<AuroraConfig.Waypoint> forWorld(AuroraConfig cfg, String worldKey) {
-		List<AuroraConfig.Waypoint> list = cfg.waypoints.get(worldKey);
-		if (list == null) {
-			list = new ArrayList<AuroraConfig.Waypoint>();
-			cfg.waypoints.put(worldKey, list);
-		}
-		return list;
+	/** This world's waypoints (empty and unsaved outside a world). */
+	public static List<AuroraConfig.Waypoint> all() {
+		AuroraCore core = AuroraCore.get();
+		dev.aurora.client.common.map.WorldStore w = core == null ? null : core.world();
+		return w == null ? new ArrayList<AuroraConfig.Waypoint>() : w.waypoints;
 	}
 
 	/** Visible waypoints in the player's current dimension. */
 	public static List<AuroraConfig.Waypoint> here(AuroraConfig cfg, GameState s) {
 		List<AuroraConfig.Waypoint> out = new ArrayList<AuroraConfig.Waypoint>();
 		if (!s.inWorld()) return out;
-		List<AuroraConfig.Waypoint> list = cfg.waypoints.get(s.worldKey());
-		if (list == null) return out;
-		for (AuroraConfig.Waypoint w : list) if (w.visible && s.dimension().equals(w.dimension)) out.add(w);
+		for (AuroraConfig.Waypoint w : all()) if (w.visible && s.dimension().equals(w.dimension)) out.add(w);
 		return out;
 	}
 
 	public static AuroraConfig.Waypoint addHere(AuroraConfig cfg, GameState s) {
-		List<AuroraConfig.Waypoint> list = forWorld(cfg, s.worldKey());
+		return addAt(s, (int) Math.floor(s.x()), (int) Math.floor(s.y()), (int) Math.floor(s.z()));
+	}
+
+	/** Adds "Waypoint n" at a spot in the current dimension (the world map's right-click menu). */
+	public static AuroraConfig.Waypoint addAt(GameState s, int x, int y, int z) {
+		List<AuroraConfig.Waypoint> list = all();
 		int n = list.size() + 1;
-		AuroraConfig.Waypoint w = new AuroraConfig.Waypoint("Waypoint " + n, (int) Math.floor(s.x()), (int) Math.floor(s.y()),
-				(int) Math.floor(s.z()), s.dimension(), COLORS[(n - 1) % COLORS.length]);
+		AuroraConfig.Waypoint w = new AuroraConfig.Waypoint("Waypoint " + n, x, y, z, s.dimension(), COLORS[(n - 1) % COLORS.length]);
 		list.add(w);
 		return w;
 	}
 
 	/** Replaces this world's previous "Death" waypoint in the same dimension with one here. */
 	public static AuroraConfig.Waypoint addDeath(AuroraConfig cfg, GameState s) {
-		List<AuroraConfig.Waypoint> list = forWorld(cfg, s.worldKey());
+		List<AuroraConfig.Waypoint> list = all();
 		for (java.util.Iterator<AuroraConfig.Waypoint> it = list.iterator(); it.hasNext();) {
 			AuroraConfig.Waypoint w = it.next();
 			if (DEATH.equals(w.name) && s.dimension().equals(w.dimension)) it.remove();

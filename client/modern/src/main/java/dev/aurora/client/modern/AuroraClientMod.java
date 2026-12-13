@@ -41,6 +41,8 @@ public final class AuroraClientMod implements ClientModInitializer {
 	private static KeyMapping waypointKey;
 	private static KeyMapping sneakKey;
 	private static KeyMapping freelookKey;
+	private static KeyMapping worldMapKey;
+	private static KeyMapping minimapZoomKey;
 	private boolean sprintHeldByUs;
 	private boolean sneakHeldByUs;
 	private CameraType cameraBeforeFreelook;
@@ -65,6 +67,8 @@ public final class AuroraClientMod implements ClientModInitializer {
 		waypointKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.waypoint", InputConstants.KEY_B, category));
 		sneakKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.toggle_sneak", InputConstants.KEY_G, category));
 		freelookKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.freelook", InputConstants.KEY_LALT, category));
+		worldMapKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.world_map", InputConstants.KEY_M, category));
+		minimapZoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.minimap_zoom", InputConstants.KEY_Z, category));
 
 		// Combo, reach, target HUD and hit particles. Fires on this client before the attack is sent.
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
@@ -159,6 +163,12 @@ public final class AuroraClientMod implements ClientModInitializer {
 		while (sneakKey.consumeClick()) core.features.pressToggleSneak();
 		while (waypointKey.consumeClick()) {
 			if (screen == null) core.addWaypointHere();
+		}
+		while (worldMapKey.consumeClick()) {
+			if (screen == null && mc.player != null) core.host.openWorldMap();
+		}
+		while (minimapZoomKey.consumeClick()) {
+			if (screen == null) core.cycleMinimapZoom();
 		}
 
 		// Toggle sprint: hold the sprint key for the player while it's on.

@@ -26,6 +26,7 @@ final class LegacyHost implements Host {
 
 	public void openSettings() { mc().setScreen(new LegacyScreens.Settings(current())); }
 	public void openHudEditor() { mc().setScreen(new LegacyScreens.HudEditor(current(), state)); }
+	public void openWorldMap() { if (state.inWorld()) mc().setScreen(new LegacyScreens.WorldMap(current())); }
 
 	public void back() {
 		Screen s = current();

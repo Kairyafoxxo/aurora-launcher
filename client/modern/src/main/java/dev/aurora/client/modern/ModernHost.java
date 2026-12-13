@@ -44,6 +44,7 @@ final class ModernHost implements Host {
 
 	@Override public void openSettings() { show(new AuroraSettingsScreen(current())); }
 	@Override public void openHudEditor() { show(new AuroraHudEditorScreen(current(), state)); }
+	@Override public void openWorldMap() { if (state.inWorld()) show(new AuroraWorldMapScreen(current())); }
 
 	@Override
 	public void back() {

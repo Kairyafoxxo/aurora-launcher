@@ -110,6 +110,94 @@ final class ModernState implements GameState {
 		return level.getBlockState(new BlockPos(x, y, z)).getBlock().defaultMapColor().col;
 	}
 
+	// ---------- minimap and world map ----------
+
+	@Override
+	public int blockColor(int x, int y, int z) {
+		var level = mc().level;
+		if (level == null) return 0;
+		// See-through blocks (glass, barriers) have no map color: show what's under them.
+		for (int i = 0; i < 6; i++) {
+			BlockPos pos = new BlockPos(x, y - i, z);
+			var st = level.getBlockState(pos);
+			if (st.isAir()) return 0;
+			net.minecraft.world.level.material.MapColor mc = st.getMapColor(level, pos);
+			if (mc == net.minecraft.world.level.material.MapColor.NONE) continue;
+			// Biome tints, like the game draws them (a touch darker to sit with the other colors).
+			if (mc == net.minecraft.world.level.material.MapColor.GRASS)
+				return dim(net.minecraft.client.renderer.BiomeColors.getAverageGrassColor(level, pos), 0.9f);
+			if (mc == net.minecraft.world.level.material.MapColor.PLANT)
+				return dim(net.minecraft.client.renderer.BiomeColors.getAverageFoliageColor(level, pos), 0.82f);
+			if (mc == net.minecraft.world.level.material.MapColor.WATER)
+				return dim(net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(level, pos), 0.95f);
+			return mc.col;
+		}
+		return 0;
+	}
+
+	private static int dim(int rgb, float f) {
+		int r = Math.round(((rgb >> 16) & 255) * f), g = Math.round(((rgb >> 8) & 255) * f), b = Math.round((rgb & 255) * f);
+		return (r << 16) | (g << 8) | b;
+	}
+
+	@Override
+	public boolean isWater(int x, int y, int z) {
+		var level = mc().level;
+		return level != null && level.getBlockState(new BlockPos(x, y, z)).getFluidState().is(net.minecraft.tags.FluidTags.WATER);
+	}
+
+	@Override
+	public boolean isAir(int x, int y, int z) {
+		var level = mc().level;
+		return level == null || level.getBlockState(new BlockPos(x, y, z)).isAir();
+	}
+
+	@Override
+	public boolean chunkLoaded(int chunkX, int chunkZ) {
+		var level = mc().level;
+		return level != null && level.hasChunk(chunkX, chunkZ);
+	}
+
+	@Override
+	public boolean hasCeiling() {
+		var level = mc().level;
+		return level != null && level.dimensionType().hasCeiling();
+	}
+
+	@Override
+	public java.io.File singleplayerWorldDir() {
+		var server = mc().getSingleplayerServer();
+		if (server == null) return null;
+		return server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().toFile();
+	}
+
+	@Override
+	public List<dev.aurora.client.common.map.MapEntity> mapEntities(double range) {
+		List<dev.aurora.client.common.map.MapEntity> out = new ArrayList<>();
+		var level = mc().level;
+		LocalPlayer me = player();
+		if (level == null || me == null) return out;
+		double r2 = range * range;
+		for (net.minecraft.world.entity.Entity e : level.entitiesForRendering()) {
+			if (e == me || !(e instanceof LivingEntity living) || e instanceof net.minecraft.world.entity.decoration.ArmorStand) continue;
+			if (e.isInvisible() || !living.isAlive()) continue;
+			double dx = e.getX() - me.getX(), dz = e.getZ() - me.getZ();
+			if (dx * dx + dz * dz > r2) continue;
+			int kind;
+			Object skin = null;
+			if (e instanceof net.minecraft.client.player.AbstractClientPlayer p) {
+				kind = dev.aurora.client.common.map.MapEntity.PLAYER;
+				skin = p.getSkin().body().texturePath();
+			} else {
+				kind = e.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
+						? dev.aurora.client.common.map.MapEntity.HOSTILE : dev.aurora.client.common.map.MapEntity.PASSIVE;
+			}
+			String type = net.minecraft.world.entity.EntityType.getKey(e.getType()).toString();
+			out.add(new dev.aurora.client.common.map.MapEntity(kind, type, e.getName().getString(), e.getX(), e.getY(), e.getZ(), skin));
+		}
+		return out;
+	}
+
 	// ---------- HUD and PvP pack ----------
 
 	/** Set by the attack hook in {@link AuroraClientMod}. */

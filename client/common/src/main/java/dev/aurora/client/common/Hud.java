@@ -431,12 +431,14 @@ public final class Hud {
 
 	private static int[] minimap(Frame f, Canvas c, int x, int y) {
 		if (!f.s.inWorld() && !f.editing) return null;
-		int zoom = Math.max(1, Math.min(4, f.cfg.minimapZoom));
-		if (!(c instanceof MeasureCanvas)) {
-			AuroraCore core = AuroraCore.get();
-			if (core != null) core.minimap.draw(c, x + 2, y + 2, f.s, f.cfg, f.accent, zoom);
+		AuroraCore core = AuroraCore.get();
+		if (core == null) return null;
+		if (c instanceof MeasureCanvas) {
+			int size = Minimap.size(f.cfg);
+			int lines = (f.cfg.map.showCoords ? 1 : 0) + (f.cfg.map.showBiome ? 1 : 0);
+			return new int[] {size, size + lines * (c.fontHeight() + 1) + (lines > 0 ? 3 : 0)};
 		}
-		return new int[] {Minimap.SIZE + 4, Minimap.SIZE + 4};
+		return core.minimap.draw(c, x, y, f.s, f.cfg, f.accent, core.currentLayer(), !f.s.inWorld());
 	}
 
 	private static String shortName(String name) {

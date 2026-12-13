@@ -5,5 +5,7 @@
   "key.aurora.toggle_sprint": "Toggle sprint",
   "key.aurora.waypoint": "Add waypoint",
   "key.aurora.toggle_sneak": "Toggle sneak",
-  "key.aurora.freelook": "Freelook (hold)"
+  "key.aurora.freelook": "Freelook (hold)",
+  "key.aurora.world_map": "World map",
+  "key.aurora.minimap_zoom": "Minimap zoom"
 }

@@ -53,6 +53,29 @@ public interface GameState {
 	/** Map color (0xRRGGBB) of the block at this position; 0 for air or unknown. */
 	int mapColor(int x, int y, int z);
 
+	// ---------- minimap and world map ----------
+
+	/** Map color with the biome's grass, leaf and water tint where the version can; 0 for air. */
+	default int blockColor(int x, int y, int z) {
+		return mapColor(x, y, z);
+	}
+
+	/** True for water (and waterlogged plants like seagrass). */
+	boolean isWater(int x, int y, int z);
+
+	boolean isAir(int x, int y, int z);
+
+	boolean chunkLoaded(int chunkX, int chunkZ);
+
+	/** True in dimensions with a roof, like the Nether (the map shows the floor below the player). */
+	boolean hasCeiling();
+
+	/** The singleplayer world's save folder, or null on a server. */
+	java.io.File singleplayerWorldDir();
+
+	/** Players and mobs within {@code range} blocks, not counting yourself. */
+	List<dev.aurora.client.common.map.MapEntity> mapEntities(double range);
+
 	/** Round trip to the server in milliseconds, or -1 when unknown (singleplayer). */
 	int ping();
 

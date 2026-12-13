@@ -2,7 +2,7 @@ package dev.aurora.client.common;
 
 /** The Right Shift menu. */
 public final class SettingsUi {
-	private static final String[] TABS = {"HUD", "Features", "PvP", "Visuals", "Chat", "Crosshair", "Waypoints", "Cape", "Theme"};
+	private static final String[] TABS = {"HUD", "Features", "PvP", "Visuals", "Chat", "Crosshair", "Map", "Waypoints", "Cape", "Theme"};
 	private static int tab;
 	private final Ui ui = new Ui();
 	private int scroll;
@@ -27,7 +27,7 @@ public final class SettingsUi {
 		// Header and tabs
 		c.sprite(Sprites.LOGO, x + 12, y + 10, 12, 12);
 		c.text(AuroraCore.NAME, x + 30, y + 12, Colors.WHITE, false);
-		String keys = "C zoom   V sprint   G sneak   B waypoint   Alt freelook";
+		String keys = "C zoom   V sprint   G sneak   B waypoint   M map   Alt freelook";
 		c.pushScale(0.75f);
 		c.text(keys, Math.round((x + w - 12) / 0.75f) - c.textWidth(keys), Math.round((y + 13) / 0.75f), Colors.MUTED, false);
 		c.popScale();
@@ -54,8 +54,9 @@ public final class SettingsUi {
 			case 3: cy = visualsTab(body, core, cfg, cx, cy, cw); break;
 			case 4: cy = chatTab(cfg, cx, cy, cw); break;
 			case 5: cy = crosshairTab(body, core, cfg, cx, cy, cw); break;
-			case 6: cy = waypointsTab(body, core, cfg, cx, cy, cw); break;
-			case 7: cy = capeTab(body, core, cfg, cx, cy, cw); break;
+			case 6: cy = mapTab(body, core, cfg, cx, cy, cw); break;
+			case 7: cy = waypointsTab(body, core, cfg, cx, cy, cw); break;
+			case 8: cy = capeTab(body, core, cfg, cx, cy, cw); break;
 			default: cy = themeTab(body, core, cfg, cx, cy, cw); break;
 		}
 		int contentH = cy + scroll - (y + 56);
@@ -92,15 +93,6 @@ public final class SettingsUi {
 				cfg.clock24h = !cfg.clock24h;
 			}
 		})) + 2;
-		cy = stepper(body, "Minimap zoom", cfg.minimapZoom + " block" + (cfg.minimapZoom > 1 ? "s" : "") + " per pixel", cx, cy, cw, new Runnable() {
-			public void run() {
-				cfg.minimapZoom = Math.max(1, cfg.minimapZoom - 1);
-			}
-		}, new Runnable() {
-			public void run() {
-				cfg.minimapZoom = Math.min(4, cfg.minimapZoom + 1);
-			}
-		});
 		cy += 6;
 		cy += ui.toggleRow("Background behind widgets", null, cfg.hudBackground, cx, cy, cw, save(new Runnable() {
 			public void run() {
@@ -392,7 +384,7 @@ public final class SettingsUi {
 				cfg.deathWaypoints = !cfg.deathWaypoints;
 			}
 		})) + 6;
-		final java.util.List<AuroraConfig.Waypoint> list = Waypoints.forWorld(cfg, st.worldKey());
+		final java.util.List<AuroraConfig.Waypoint> list = Waypoints.all();
 		if (list.isEmpty()) {
 			body.text("No waypoints in this world yet.", cx, cy + 2, Colors.MUTED, false);
 			return cy + 16;
@@ -439,6 +431,109 @@ public final class SettingsUi {
 			cy += rowH;
 		}
 		body.text("Click a name to rename it. Click the color to change it.", cx, cy + 4, Colors.MUTED, false);
+		return cy + 18;
+	}
+
+	private static final String[] SHAPES = {"square", "round"};
+	private static final String[] SIZE_NAMES = {"Small", "Medium", "Large"};
+	private static final String[] NAME_MODES = {"all", "players", "none"};
+
+	private int mapTab(Canvas body, final AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {
+		final AuroraConfig.MapSettings m = cfg.map;
+		AuroraConfig.Widget widget = cfg.widget("minimap");
+		final boolean shown = widget != null && widget.enabled;
+		cy += ui.toggleRow("Show the minimap", "Drag it around in Edit HUD layout.", shown, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				AuroraConfig.Widget w = cfg.widget("minimap");
+				if (w != null) w.enabled = !w.enabled;
+			}
+		})) + 2;
+		if (core.state != null && core.state.inWorld()) {
+			ui.button("Open world map", cx, cy, 120, 18, Ui.PRIMARY, new Runnable() {
+				public void run() {
+					core.host.openWorldMap();
+				}
+			});
+			body.text("or press M in game", cx + 128, cy + 5, Colors.MUTED, false);
+			cy += 26;
+		}
+		cy = section(body, "Minimap", cx, cy);
+		int shape = "round".equals(m.shape) ? 1 : 0;
+		final int nextShape = (shape + 1) % 2;
+		cy = stepper(body, "Shape", "round".equals(m.shape) ? "Round" : "Square", cx, cy, cw, new Runnable() {
+			public void run() {
+				m.shape = SHAPES[nextShape];
+			}
+		}, new Runnable() {
+			public void run() {
+				m.shape = SHAPES[nextShape];
+			}
+		});
+		cy = stepper(body, "Size", SIZE_NAMES[Math.max(0, Math.min(2, m.size))], cx, cy, cw, new Runnable() {
+			public void run() {
+				m.size = Math.max(0, m.size - 1);
+			}
+		}, new Runnable() {
+			public void run() {
+				m.size = Math.min(2, m.size + 1);
+			}
+		});
+		double bpp = Minimap.blocksPerPixel(cfg);
+		String zoom = (bpp < 1 ? "Close" : bpp == 1 ? "Normal" : "Far") + " (" + Math.round(Minimap.size(cfg) * bpp) + " blocks across)";
+		cy = stepper(body, "Zoom", zoom, cx, cy, cw, new Runnable() {
+			public void run() {
+				cfg.minimapZoom = Math.max(1, cfg.minimapZoom - 1);
+			}
+		}, new Runnable() {
+			public void run() {
+				cfg.minimapZoom = Math.min(Minimap.ZOOMS.length, cfg.minimapZoom + 1);
+			}
+		});
+		cy += ui.toggleRow("Turn with me", "Off keeps north at the top.", m.rotate, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				m.rotate = !m.rotate;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Coordinates under the map", null, m.showCoords, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				m.showCoords = !m.showCoords;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Biome under the map", null, m.showBiome, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				m.showBiome = !m.showBiome;
+			}
+		})) + 2;
+		cy = section(body, "On both maps", cx, cy + 4);
+		cy += ui.toggleRow("Players", "Their heads, from their skins.", m.players, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				m.players = !m.players;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Hostile mobs", null, m.hostile, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				m.hostile = !m.hostile;
+			}
+		})) + 2;
+		cy += ui.toggleRow("Animals and other mobs", null, m.passive, cx, cy, cw, save(new Runnable() {
+			public void run() {
+				m.passive = !m.passive;
+			}
+		})) + 2;
+		int mode = 0;
+		for (int i = 0; i < NAME_MODES.length; i++) if (NAME_MODES[i].equals(m.names)) mode = i;
+		final int prev = (mode + NAME_MODES.length - 1) % NAME_MODES.length, next = (mode + 1) % NAME_MODES.length;
+		String[] labels = {"Everyone", "Players only", "Off"};
+		cy = stepper(body, "Names above icons", labels[mode], cx, cy, cw, new Runnable() {
+			public void run() {
+				m.names = NAME_MODES[prev];
+			}
+		}, new Runnable() {
+			public void run() {
+				m.names = NAME_MODES[next];
+			}
+		});
+		body.text("Z changes the minimap zoom in game. Waypoints and the map are saved with each world.", cx, cy + 4, Colors.MUTED, false);
 		return cy + 18;
 	}
 

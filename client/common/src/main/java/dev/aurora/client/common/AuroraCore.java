@@ -29,6 +29,12 @@ public final class AuroraCore {
 	private String notice;
 	private long noticeUntil;
 
+	// Minimap and world map: the current world's waypoints and explored map.
+	private dev.aurora.client.common.map.WorldStore world;
+	private File worldDir;
+	private final dev.aurora.client.common.map.MapScanner scanner = new dev.aurora.client.common.map.MapScanner();
+	private int flushTicks;
+
 	// Speed and session tracking
 	private double lastX, lastZ;
 	private long lastSampleAt;
@@ -64,6 +70,38 @@ public final class AuroraCore {
 	/** Call when the game is closing: puts the player's real options back. */
 	public void stopping() {
 		features.restoreForSave();
+		closeWorld();
+	}
+
+	/** The world you're in (waypoints and map), or null outside a world. */
+	public dev.aurora.client.common.map.WorldStore world() {
+		return world;
+	}
+
+	/** The explored map of the dimension you're in, or null outside a world. */
+	public dev.aurora.client.common.map.MapLayer currentLayer() {
+		return world == null || state == null || !state.inWorld() ? null : world.layer(state.dimension());
+	}
+
+	private void closeWorld() {
+		if (world != null) world.close();
+		world = null;
+		worldDir = null;
+	}
+
+	/** Opens the right world's store when you join, switch worlds or leave. */
+	private void syncWorld(boolean inWorld) {
+		if (!inWorld) {
+			closeWorld();
+			return;
+		}
+		File dir = dev.aurora.client.common.map.WorldStore.dirFor(configDir, state);
+		if (world != null && dir.equals(worldDir)) return;
+		closeWorld();
+		boolean[] migrated = {false};
+		world = dev.aurora.client.common.map.WorldStore.open(state.worldKey(), dir, config, migrated);
+		worldDir = dir;
+		if (migrated[0]) save();
 	}
 
 	public static AuroraCore get() {
@@ -76,6 +114,7 @@ public final class AuroraCore {
 
 	public void save() {
 		config.save(configFile);
+		if (world != null) world.saveWaypoints();
 	}
 
 	/** The cape to draw, or null for none. "custom" means {@link #customCapeFile}. */
@@ -83,6 +122,13 @@ public final class AuroraCore {
 		String id = config.cape;
 		if ("custom".equals(id)) return customCapeFile.isFile() ? "custom" : null;
 		return Capes.bundled(id);
+	}
+
+	/** The minimap zoom key: closer, then farther out, then back around. */
+	public void cycleMinimapZoom() {
+		config.minimapZoom = config.minimapZoom % Minimap.ZOOMS.length + 1;
+		save();
+		notice("Minimap: " + Math.round(Minimap.size(config) * Minimap.blocksPerPixel(config)) + " blocks across");
 	}
 
 	/** Adds a waypoint where the player stands (the "Add waypoint" key). */
@@ -118,8 +164,6 @@ public final class AuroraCore {
 			lastSampleAt = 0;
 			speed = 0;
 		}
-		AuroraConfig.Widget mm = config.widget("minimap");
-		if (state != null && mm != null && mm.enabled) minimap.update(state, Math.max(1, Math.min(4, config.minimapZoom)));
 	}
 
 	/** Horizontal speed in blocks per second. */
@@ -175,6 +219,15 @@ public final class AuroraCore {
 		if (shot != null) notice("Screenshot copied to clipboard");
 
 		boolean inWorld = state != null && state.inWorld();
+		syncWorld(inWorld);
+		if (inWorld && world != null) {
+			// Keep mapping while you play, so the world map fills in even with the minimap hidden.
+			scanner.tick(state, world.layer(state.dimension()));
+			if (++flushTicks >= 600) { // save changed map tiles every 30 seconds
+				flushTicks = 0;
+				world.flush(false);
+			}
+		}
 		if (inWorld) {
 			combat.tick(state);
 			boolean dead = state.dead();

@@ -6,6 +6,9 @@ public interface Host {
 
 	void openHudEditor();
 
+	/** Full-screen world map (M). Only in a world. */
+	void openWorldMap();
+
 	/** Closes the current Aurora screen, returning to whatever was open before it. */
 	void back();
 

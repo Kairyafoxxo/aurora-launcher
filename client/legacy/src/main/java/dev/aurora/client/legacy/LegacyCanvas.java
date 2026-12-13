@@ -55,6 +55,44 @@ final class LegacyCanvas implements Canvas {
 		GlStateManager.enableBlend();
 	}
 
+	/** Textures made in code (minimap, world map), by name. */
+	private static final java.util.Map<String, net.minecraft.client.texture.NativeImageBackedTexture> IMAGES =
+			new java.util.HashMap<String, net.minecraft.client.texture.NativeImageBackedTexture>();
+	private static final java.util.Map<String, Identifier> IMAGE_IDS = new java.util.HashMap<String, Identifier>();
+
+	@Override
+	public void image(String key, int[] argb, int w, int h, boolean changed, int x, int y, int dw, int dh) {
+		net.minecraft.client.texture.NativeImageBackedTexture tex = IMAGES.get(key);
+		int[] pixels = tex == null ? null : tex.getPixels();
+		if (tex == null || pixels.length != w * h) {
+			if (tex != null) client.getTextureManager().close(IMAGE_IDS.get(key));
+			tex = new net.minecraft.client.texture.NativeImageBackedTexture(w, h);
+			IMAGES.put(key, tex);
+			IMAGE_IDS.put(key, client.getTextureManager().registerDynamicTexture("aurora_" + key, tex));
+			pixels = tex.getPixels();
+			changed = true;
+		}
+		if (changed) {
+			System.arraycopy(argb, 0, pixels, 0, w * h);
+			tex.upload();
+		}
+		GlStateManager.enableBlend();
+		GlStateManager.blendFuncSeparate(770, 771, 1, 0);
+		GlStateManager.color(1f, 1f, 1f, 1f);
+		client.getTextureManager().bindTexture(IMAGE_IDS.get(key));
+		DrawableHelper.drawTexture(x, y, 0f, 0f, w, h, dw, dh, (float) w, (float) h);
+	}
+
+	@Override
+	public void texture(Object texture, int x, int y, int w, int h, int u, int v, int uw, int vh, int tw, int th) {
+		Identifier id = texture instanceof Identifier ? (Identifier) texture : new Identifier(String.valueOf(texture));
+		GlStateManager.enableBlend();
+		GlStateManager.blendFuncSeparate(770, 771, 1, 0);
+		GlStateManager.color(1f, 1f, 1f, 1f);
+		client.getTextureManager().bindTexture(id);
+		DrawableHelper.drawTexture(x, y, (float) u, (float) v, uw, vh, w, h, (float) tw, (float) th);
+	}
+
 	@Override
 	public void pushScale(float scale) {
 		GlStateManager.pushMatrix();

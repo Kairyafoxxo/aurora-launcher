@@ -134,6 +134,68 @@ final class LegacyScreens {
 		}
 	}
 
+	/** The full-screen world map (M). */
+	static final class WorldMap extends AuroraScreen {
+		private final dev.aurora.client.common.WorldMapUi ui = new dev.aurora.client.common.WorldMapUi();
+		private int lastMouseX, lastMouseY;
+
+		WorldMap(Screen parent) {
+			super(parent);
+		}
+
+		@Override
+		public void render(int mouseX, int mouseY, float delta) {
+			lastMouseX = mouseX;
+			lastMouseY = mouseY;
+			ui.render(canvas(), this.width, this.height, mouseX, mouseY);
+		}
+
+		@Override
+		protected void mouseClicked(int mouseX, int mouseY, int button) {
+			if (button == 0 || button == 1) ui.mouseDown(mouseX, mouseY, button, this.width, this.height);
+		}
+
+		@Override
+		protected void mouseDragged(int mouseX, int mouseY, int button, long time) {
+			ui.mouseDrag(mouseX, mouseY);
+		}
+
+		@Override
+		protected void mouseReleased(int mouseX, int mouseY, int button) {
+			ui.mouseUp();
+		}
+
+		@Override
+		public void handleMouse() {
+			try {
+				super.handleMouse();
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+			int wheel = Mouse.getEventDWheel();
+			if (wheel != 0) ui.scroll(lastMouseX, lastMouseY, wheel > 0 ? 1 : -1, this.width, this.height);
+		}
+
+		@Override
+		protected void keyPressed(char character, int code) {
+			if (code == org.lwjgl.input.Keyboard.KEY_M) {
+				this.client.setScreen(parent);
+				return;
+			}
+			super.keyPressed(character, code);
+		}
+
+		@Override
+		public void removed() {
+			ui.closed();
+		}
+
+		@Override
+		public boolean shouldPauseGame() {
+			return false;
+		}
+	}
+
 	static final class Title extends AuroraScreen {
 		private final TitleUi ui = new TitleUi();
 
