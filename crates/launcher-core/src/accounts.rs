@@ -141,7 +141,8 @@ impl AccountStore {
     /// Returns credentials for the active account, refreshing the Microsoft token if needed.
     /// Saves the store when a refresh happened.
     pub async fn launch_auth(&mut self, paths: &Paths, client: &reqwest::Client, client_id: &str) -> Result<LaunchAuth> {
-        if !self.has_microsoft() {
+        // Dev builds can play offline profiles without a Microsoft account (release builds can't).
+        if !crate::DEV_BUILD && !self.has_microsoft() {
             return Err(Error::Auth("Sign in with a Microsoft account to play.".into()));
         }
         let uuid = self.active.clone().ok_or_else(|| Error::Auth("Pick an account first.".into()))?;
@@ -218,5 +219,26 @@ mod tests {
         assert_eq!(s.accounts.len(), 1);
         s.remove("nothing");
         assert_eq!(s.accounts.len(), 1);
+    }
+
+    #[tokio::test]
+    #[cfg(feature = "dev")]
+    async fn dev_builds_launch_offline_without_microsoft() {
+        let mut s = AccountStore::default();
+        s.add_offline("Steve").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let auth = s.launch_auth(&Paths::new(dir.path()), &reqwest::Client::new(), "").await.unwrap();
+        assert_eq!(auth.username, "Steve");
+        assert_eq!(auth.user_type, "legacy");
+    }
+
+    #[tokio::test]
+    #[cfg(not(feature = "dev"))]
+    async fn release_builds_need_microsoft_to_launch() {
+        let mut s = AccountStore::default();
+        s.accounts.push(Account { uuid: "x".into(), username: "Steve".into(), kind: AccountKind::Offline });
+        s.active = Some("x".into());
+        let dir = tempfile::tempdir().unwrap();
+        assert!(s.launch_auth(&Paths::new(dir.path()), &reqwest::Client::new(), "").await.is_err());
     }
 }
