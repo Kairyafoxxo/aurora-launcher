@@ -36,8 +36,32 @@ public abstract class ScreenMixin {
 		AuroraCore core = AuroraCore.get();
 		if (core == null || !core.config.customMenus || minecraft == null || minecraft.level != null) return;
 		if ((Object) this instanceof AuroraScreen) return; // Aurora's own screens draw their sky themselves
-		String scene = TitleUi.sceneFor(this.getClass().getName());
+		String scene = TitleUi.sceneFor(sceneKey((Screen) (Object) this));
 		TitleUi.paintScene(ModernCanvas.of(graphics), width, height, mouseX, mouseY, core.accent(), scene);
 		ci.cancel();
+	}
+
+	/**
+	 * The 26.4 class name for this kind of menu, for TitleUi.sceneFor. 1.21.11 is obfuscated at runtime,
+	 * so the game's own screens are recognised by type instead of by name.
+	 */
+	@org.spongepowered.asm.mixin.Unique
+	private static String sceneKey(Screen s) {
+		if (s instanceof net.minecraft.client.gui.screens.options.OptionsScreen
+				|| s instanceof net.minecraft.client.gui.screens.options.OptionsSubScreen) {
+			return "net.minecraft.client.gui.screens.options.OptionsScreen";
+		}
+		if (s instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen
+				|| s instanceof net.minecraft.client.gui.screens.ConnectScreen
+				|| s instanceof net.minecraft.client.gui.screens.DirectJoinServerScreen
+				|| s instanceof net.minecraft.client.gui.screens.EditServerScreen) {
+			return "net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen";
+		}
+		if (s instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen
+				|| s instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen
+				|| s instanceof net.minecraft.client.gui.screens.worldselection.EditWorldScreen) {
+			return "net.minecraft.client.gui.screens.worldselection.SelectWorldScreen";
+		}
+		return s.getClass().getName(); // mods like Mod Menu keep their names
 	}
 }

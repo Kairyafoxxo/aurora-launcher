@@ -29,7 +29,7 @@ final class ModernHost implements Host {
 
 	/**
 	 * Opens a vanilla or mod screen by class name with a (Screen parent) constructor.
-	 * Minecraft 26.x is unobfuscated, so class names are stable at runtime.
+	 * Only for mods (Mod Menu): Minecraft 1.21.11 is obfuscated, so its own screens are opened directly.
 	 */
 	private static boolean openByName(String className) {
 		try {
@@ -54,12 +54,12 @@ final class ModernHost implements Host {
 
 	@Override
 	public void openSingleplayer() {
-		if (!openByName("net.minecraft.client.gui.screens.worldselection.SelectWorldScreen")) openVanillaTitle();
+		show(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(current()));
 	}
 
 	@Override
 	public void openMultiplayer() {
-		if (!openByName("net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen")) openVanillaTitle();
+		show(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(current()));
 	}
 
 	@Override public void openOptions() { show(new OptionsScreen(current(), mc().options)); }

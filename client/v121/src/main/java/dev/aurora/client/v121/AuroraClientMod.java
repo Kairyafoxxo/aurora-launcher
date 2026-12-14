@@ -203,7 +203,8 @@ public final class AuroraClientMod implements ClientModInitializer {
 			cameraBeforeFreelook = null;
 		}
 
-		boolean optionsOpen = screen != null && screen.getClass().getName().contains("Options");
+		boolean optionsOpen = screen instanceof net.minecraft.client.gui.screens.options.OptionsScreen
+				|| screen instanceof net.minecraft.client.gui.screens.options.OptionsSubScreen;
 		core.tick(optionsOpen);
 
 		// Zoom still works with the HUD hidden (F1), when HUD elements don't run.

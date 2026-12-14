@@ -9,6 +9,7 @@
     "EntityMixin",
     "GameRendererMixin",
     "HudMixin",
+    "OptionInstanceAccessor",
     "PlayerInfoMixin",
     "ScreenEffectRendererMixin",
     "ScreenMixin"

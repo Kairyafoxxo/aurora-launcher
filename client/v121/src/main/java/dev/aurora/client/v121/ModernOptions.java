@@ -4,23 +4,16 @@ import dev.aurora.client.common.Features;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 
-import java.lang.reflect.Field;
-
 /**
- * Gamma, FOV and sensitivity on 26.4. The option sliders clamp their values, so fullbright
- * and zoom write the value field directly (Minecraft is unobfuscated, so the name is stable).
+ * Gamma, FOV and sensitivity on 1.21.11. The option sliders clamp their values, so fullbright
+ * and zoom write the value field directly, through a mixin accessor (the game is obfuscated,
+ * so the field can't be found by name).
  */
 final class ModernOptions implements Features.OptionsBridge {
-	private static Field valueField;
-
 	private static void force(OptionInstance<?> option, Object value) {
 		try {
-			if (valueField == null) {
-				valueField = OptionInstance.class.getDeclaredField("value");
-				valueField.setAccessible(true);
-			}
-			valueField.set(option, value);
-		} catch (ReflectiveOperationException | RuntimeException e) {
+			((dev.aurora.client.v121.mixin.OptionInstanceAccessor) (Object) option).aurora$setValue(value);
+		} catch (RuntimeException e) {
 			System.err.println("[Aurora] Couldn't change option: " + e);
 		}
 	}
