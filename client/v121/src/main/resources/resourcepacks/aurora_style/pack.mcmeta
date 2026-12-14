@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": {
+      "text": "Aurora Client's space look for menus and buttons"
+    },
+    "min_format": 71,
+    "max_format": 2048
+  }
+}

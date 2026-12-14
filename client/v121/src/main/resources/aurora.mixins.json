@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.aurora.client.v121.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CameraMixin",
+    "ChatComponentMixin",
+    "EntityMixin",
+    "GameRendererMixin",
+    "HudMixin",
+    "OptionInstanceAccessor",
+    "PlayerInfoMixin",
+    "ScreenEffectRendererMixin",
+    "ScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

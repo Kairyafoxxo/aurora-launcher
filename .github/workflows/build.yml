@@ -53,9 +53,29 @@ jobs:
             !client/legacy/build/libs/*-sources.jar
             !client/legacy/build/libs/*-dev.jar
 
-  # The launcher, with both client builds bundled inside.
+  # In-game client for Minecraft 1.21.11 (Fabric, obfuscated: remapped with Mojang names). Java 21.
+  client-121:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        working-directory: client/v121
+        run: ./gradlew build --stacktrace -Pmod_version=$CLIENT_VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aurora-client-121
+          path: |
+            client/v121/build/libs/*.jar
+            !client/v121/build/libs/*-sources.jar
+
+  # The launcher, with every client build bundled inside.
   launcher:
-    needs: [client-modern, client-legacy]
+    needs: [client-modern, client-legacy, client-121]
     strategy:
       fail-fast: false
       matrix:

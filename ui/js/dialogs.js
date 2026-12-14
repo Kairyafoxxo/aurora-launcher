@@ -26,9 +26,9 @@ function groupInput(value = "") {
 
 // ---------- new instance ----------
 
-/** Same rule as the launcher core: 26.4 on Fabric, 1.8.9 on Legacy Fabric. */
+/** Same rule as the launcher core: 26.4 and 1.21.11 on Fabric, 1.8.9 on Legacy Fabric. */
 export function clientSupported(mc, loader) {
-  return (loader === "fabric" && (mc === "26.4" || mc.startsWith("26.4."))) || (loader === "legacyfabric" && mc === "1.8.9");
+  return (loader === "fabric" && (mc === "26.4" || mc.startsWith("26.4.") || mc === "1.21.11")) || (loader === "legacyfabric" && mc === "1.8.9");
 }
 
 /** Legacy Fabric covers 1.3 through 1.13.2. */
@@ -91,7 +91,7 @@ export async function newInstanceDialog() {
     const ok = clientSupported(version.value || "", loader);
     if (!ok) {
       clientBox.replaceChildren(h("div.client-head", h("img", { src: "logo.png", alt: "" }),
-        h("div", h("strong", "Aurora Client"), h("p.small.muted", "Available on Minecraft 26.4 with Fabric, and 1.8.9 with Legacy Fabric."))));
+        h("div", h("strong", "Aurora Client"), h("p.small.muted", "Available on Minecraft 26.4 and 1.21.11 with Fabric, and 1.8.9 with Legacy Fabric."))));
       return;
     }
     clientBox.replaceChildren(

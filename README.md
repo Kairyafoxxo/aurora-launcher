@@ -23,7 +23,7 @@ A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust an
 - **Automatic Java**: downloads the exact Java runtime each Minecraft version asks for (Mojang's runtimes, with Adoptium as a fallback, e.g. for Linux on ARM). Or point at your own.
 - **Accounts**: Microsoft sign-in with a short code (device-code flow, no browser redirect). Offline profiles unlock once a Microsoft account that owns the game is added. Tokens never reach the UI and are redacted from logs.
 - **Live logs**: the game's output in the Logs tab, with warnings and errors highlighted.
-- **Look**: a deep-space theme. A live starfield sits behind everything, with three depth layers that drift and follow your mouse, twinkling stars and the occasional shooting star (Settings → Appearance → Moving stars, and it holds still if your system asks for reduced motion). Instance art is a generated planet scene, and the text is set in Unbounded and Manrope. Aurora Client's title screen, settings and HUD use the same style. On 26.4, vanilla and modded menus follow too: buttons, sliders, text boxes and lists come from the built-in "Aurora Style" resource pack (on by default, switchable under Resource Packs), and out of a world each menu gets its own scene behind the starfield: an eclipse for Options, a constellation network for Multiplayer, a home world for Select World, and a solar system for Mods.
+- **Look**: a deep-space theme. A live starfield sits behind everything, with three depth layers that drift and follow your mouse, twinkling stars and the occasional shooting star (Settings → Appearance → Moving stars, and it holds still if your system asks for reduced motion). Instance art is a generated planet scene, and the text is set in Unbounded and Manrope. Aurora Client's title screen, settings and HUD use the same style. On 26.4 and 1.21.11, vanilla and modded menus follow too: buttons, sliders, text boxes and lists come from the built-in "Aurora Style" resource pack (on by default, switchable under Resource Packs), and out of a world each menu gets its own scene behind the starfield: an eclipse for Options, a constellation network for Multiplayer, a home world for Select World, and a solar system for Mods.
 - **Customization**: three palettes (Space, Midnight, Deepslate) in dark, light or follow-system mode; 9 accent presets or any color; per-instance banner art or one background image for everything, with dim and blur; art on every page or only Home; corner roundness; compact layout; optional block bevels; Aurora's fonts, your system font or any installed font; and a Custom CSS box.
 
 ## Build and run
@@ -54,11 +54,12 @@ Both read from this repository's releases, so the repository has to be public. L
 
 ## Aurora Client (in game)
 
-Aurora Client is a Fabric mod that ships inside the launcher. Turn it on per instance (it's on by default for new instances that support it).
+Aurora Client is a Fabric mod built into the launcher (the public launcher and dev builds alike). It's on in every instance that supports it, imported modpacks included, and you can switch it off per instance. In a modpack, mods the pack already has (Fabric API, for example) are left alone rather than installed twice.
 
 | Minecraft | Loader | Build |
 | --- | --- | --- |
 | 26.4 and 26.4.x | Fabric | `aurora-client-modern` |
+| 1.21.11 | Fabric | `aurora-client-121` |
 | 1.8.9 | Legacy Fabric | `aurora-client-legacy` |
 
 **In game**
@@ -95,14 +96,14 @@ Settings are saved in each instance at `config/aurora-client/settings.json`. Aur
 
 **Curated mods.** Like OneClient's setup, you pick categories and Aurora keeps those mods installed and updated from Modrinth (checked at most every 6 hours, and right away when you change the selection):
 
-| Category | Mods (26.4) |
+| Category | Mods (26.4 and 1.21.11) |
 | --- | --- |
 | Performance | Sodium, Lithium, FerriteCore, EntityCulling, ImmediatelyFast |
 | Mod menu | Mod Menu (adds a Mods button to the Aurora title screen) |
 | Shaders and visuals | Iris, Continuity |
 | Quality of life | AppleSkin, Mouse Tweaks |
 
-Fabric API (26.4) or Legacy Fabric API (1.8.9) is always installed, since Aurora Client needs it. A mod with no build for the instance's version yet is skipped and noted in the Logs tab. If you turn one of these mods off on the Mods tab, it stays off through updates. Edit the lists in `crates/launcher-core/src/client.rs`.
+Fabric API (26.4 and 1.21.11) or Legacy Fabric API (1.8.9) is always installed, since Aurora Client needs it. A mod with no build for the instance's version yet is skipped and noted in the Logs tab. If you turn one of these mods off on the Mods tab, it stays off through updates. Edit the lists in `crates/launcher-core/src/client.rs`.
 
 **Building the mod**
 
@@ -189,6 +190,7 @@ src-tauri/              the desktop app: commands the UI calls, events, window
 ui/                     the interface (index.html, styles.css, js/)
 client/common/          in-game client code shared by every Minecraft version
 client/modern/          Aurora Client for 26.4 (Fabric, Gradle project)
+client/v121/            Aurora Client for 1.21.11 (Fabric, Mojang names remapped at build time)
 client/legacy/          Aurora Client for 1.8.9 (Legacy Fabric, Gradle project)
 ```
 

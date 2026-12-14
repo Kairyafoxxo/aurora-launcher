@@ -137,6 +137,10 @@ pub struct Instance {
     /// Install and keep the Aurora Client mod and curated pack in this instance.
     #[serde(default)]
     pub aurora_client: bool,
+    /// Set once Aurora Client has been turned on by default (or chosen) for this instance,
+    /// so turning it off later sticks. Older instances without it get it switched on once.
+    #[serde(default)]
+    pub aurora_client_set: bool,
     /// Curated pack categories to keep installed (see `client::CATEGORIES`).
     #[serde(default)]
     pub pack_categories: Vec<String>,
@@ -181,7 +185,7 @@ pub fn list(paths: &Paths) -> Result<Vec<Instance>> {
         let f = e.path().join("instance.json");
         if let Ok(b) = std::fs::read(&f) {
             match serde_json::from_slice::<Instance>(&b) {
-                Ok(i) => out.push(i),
+                Ok(i) => out.push(client_on_by_default(paths, i)),
                 Err(err) => log::warn!("skipping broken {}: {err}", f.display()),
             }
         }
@@ -192,7 +196,18 @@ pub fn list(paths: &Paths) -> Result<Vec<Instance>> {
 
 pub fn get(paths: &Paths, id: &str) -> Result<Instance> {
     let b = std::fs::read(meta_file(paths, id)).map_err(|_| Error::NotFound(format!("Instance {id} not found")))?;
-    Ok(serde_json::from_slice(&b)?)
+    Ok(client_on_by_default(paths, serde_json::from_slice(&b)?))
+}
+
+/// Aurora Client is built in: every instance has it on unless the player turned it off.
+/// Instances from before that (including imported modpacks) are switched on once.
+fn client_on_by_default(paths: &Paths, mut inst: Instance) -> Instance {
+    if !inst.aurora_client_set {
+        inst.aurora_client = true;
+        inst.aurora_client_set = true;
+        let _ = save(paths, &inst);
+    }
+    inst
 }
 
 pub fn save(paths: &Paths, inst: &Instance) -> Result<()> {
@@ -220,7 +235,8 @@ pub fn create(paths: &Paths, name: &str, mc_version: &str, loader: Loader, group
         play_time_secs: 0,
         settings: InstanceSettings::default(),
         modpack: None,
-        aurora_client: false,
+        aurora_client: true,
+        aurora_client_set: true,
         pack_categories: vec![],
     };
     std::fs::create_dir_all(game_dir(paths, &inst.id))?;
@@ -447,5 +463,27 @@ mod tests {
         delete(&paths, &a.id).unwrap();
         assert_eq!(list(&paths).unwrap().len(), 2);
         assert!(delete(&paths, "../x").is_err());
+    }
+}
+
+#[cfg(test)]
+mod client_default_tests {
+    use super::*;
+
+    #[test]
+    fn aurora_client_is_on_by_default_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::new(dir.path());
+        let mut inst = create(&paths, "Pack", "1.21.11", Loader::Vanilla, None, Icon::Preset { name: "grass".into() }).unwrap();
+        // Like an instance saved by an older launcher: off, never decided.
+        inst.aurora_client = false;
+        inst.aurora_client_set = false;
+        save(&paths, &inst).unwrap();
+        assert!(get(&paths, &inst.id).unwrap().aurora_client);
+        // The player turns it off: that sticks.
+        let mut off = get(&paths, &inst.id).unwrap();
+        off.aurora_client = false;
+        save(&paths, &off).unwrap();
+        assert!(!get(&paths, &inst.id).unwrap().aurora_client);
     }
 }

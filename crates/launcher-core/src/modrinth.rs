@@ -432,11 +432,21 @@ pub async fn ensure_projects(
     }
     let found = projects(client, slugs).await?;
     let installed = load_index(paths, &inst.id);
+    // Mods that came with a modpack or were added by hand: leave them alone, and never add a
+    // second copy (two Fabric APIs, say, would stop the game from starting).
+    let ours: std::collections::HashSet<&str> = installed.items.iter().map(|i| i.project_id.as_str()).collect();
+    let already: std::collections::HashSet<String> = crate::content_meta::identify(paths, client, &inst.id, "mods")
+        .await
+        .map(|m| m.into_values().filter_map(|f| f.project_id).collect())
+        .unwrap_or_default();
     for slug in slugs {
         let Some(proj) = found.iter().find(|p| p.slug == *slug || p.id == *slug) else {
             notes.push(format!("{slug} isn't on Modrinth"));
             continue;
         };
+        if already.contains(&proj.id) && !ours.contains(proj.id.as_str()) {
+            continue;
+        }
         let loaders = loaders_for(&proj.project_type, inst);
         let latest = match versions(client, &proj.id, &loaders, &[&inst.mc_version]).await {
             Ok(v) => v.into_iter().next(),

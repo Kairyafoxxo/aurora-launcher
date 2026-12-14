@@ -1,0 +1,19 @@
+package dev.aurora.client.v121.mixin;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.aurora.client.common.AuroraCore;
+import net.minecraft.client.renderer.GameRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Visuals tab: no camera shake when you take damage. */
+@Mixin(GameRenderer.class)
+public abstract class GameRendererMixin {
+	@Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
+	private void aurora$noHurtCam(PoseStack poseStack, float partialTick, CallbackInfo ci) {
+		AuroraCore core = AuroraCore.get();
+		if (core != null && core.config.visuals.noHurtCam) ci.cancel();
+	}
+}

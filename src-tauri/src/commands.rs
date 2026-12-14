@@ -179,6 +179,7 @@ pub struct ClientInfo {
     /// Whether this launcher build has the mod jars for each build.
     modern_bundled: bool,
     legacy_bundled: bool,
+    v121_bundled: bool,
 }
 
 /// What the UI needs to offer Aurora Client in instances.
@@ -190,6 +191,7 @@ pub fn client_info(state: State<'_, AppState>) -> ClientInfo {
         default_categories: client::default_categories(),
         modern_bundled: client::bundled_jar(&dirs, client::ClientBuild::Modern).is_some(),
         legacy_bundled: client::bundled_jar(&dirs, client::ClientBuild::Legacy).is_some(),
+        v121_bundled: client::bundled_jar(&dirs, client::ClientBuild::V121).is_some(),
     }
 }
 
@@ -277,6 +279,7 @@ pub fn update_instance(state: State<'_, AppState>, instance: Instance) -> R<Inst
     next.play_time_secs = current.play_time_secs;
     next.last_played = current.last_played;
     next.art = current.art;
+    next.aurora_client_set = true; // the player's choice from here on
     if next.name.trim().is_empty() {
         next.name = current.name;
     }

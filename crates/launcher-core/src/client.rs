@@ -19,6 +19,9 @@ pub enum ClientBuild {
     Modern,
     /// Minecraft 1.8.9 on Legacy Fabric.
     Legacy,
+    /// Minecraft 1.21.11 on Fabric.
+    #[serde(rename = "v121")]
+    V121,
 }
 
 impl ClientBuild {
@@ -26,6 +29,7 @@ impl ClientBuild {
         match self {
             ClientBuild::Modern => "aurora-client-modern",
             ClientBuild::Legacy => "aurora-client-legacy",
+            ClientBuild::V121 => "aurora-client-121",
         }
     }
 }
@@ -35,6 +39,7 @@ pub fn build_for(mc: &str, loader: &Loader) -> Option<ClientBuild> {
     match loader {
         Loader::Fabric { .. } if mc == "26.4" || mc.starts_with("26.4.") => Some(ClientBuild::Modern),
         Loader::LegacyFabric { .. } if mc == "1.8.9" => Some(ClientBuild::Legacy),
+        Loader::Fabric { .. } if mc == "1.21.11" => Some(ClientBuild::V121),
         _ => None,
     }
 }
@@ -55,7 +60,7 @@ pub struct Category {
 /// Always installed: what the Aurora Client mod itself needs.
 pub fn required(build: ClientBuild) -> &'static [&'static str] {
     match build {
-        ClientBuild::Modern => &["fabric-api"],
+        ClientBuild::Modern | ClientBuild::V121 => &["fabric-api"],
         ClientBuild::Legacy => &["legacy-fabric-api"],
     }
 }
@@ -112,7 +117,7 @@ pub fn pack_slugs(build: ClientBuild, categories: &[String]) -> Vec<&'static str
     let mut out: Vec<&'static str> = required(build).to_vec();
     for c in CATEGORIES.iter().filter(|c| categories.iter().any(|x| x == c.id)) {
         let list = match build {
-            ClientBuild::Modern => c.modern,
+            ClientBuild::Modern | ClientBuild::V121 => c.modern,
             ClientBuild::Legacy => c.legacy,
         };
         for s in list {
@@ -361,7 +366,7 @@ pub async fn prepare(
     let mut notes = vec![];
     let Some(build) = build_for(&inst.mc_version, &inst.loader) else {
         notes.push(format!(
-            "Aurora Client supports Fabric on 26.4 and Legacy Fabric on 1.8.9; this instance is {} {}. Skipping it.",
+            "Aurora Client supports Fabric on 26.4 and 1.21.11, and Legacy Fabric on 1.8.9; this instance is {} {}. Skipping it.",
             loader_name(&inst.loader),
             inst.mc_version
         ));

@@ -387,12 +387,13 @@ register("instance", (main, route) => {
       const draw = () => {
         const ok = clientSupported(draft.mc_version, draft.loader.type);
         const info = S.clientInfo;
-        const bundled = draft.loader.type === "legacyfabric" ? info?.legacy_bundled : info?.modern_bundled;
+        const bundled = draft.loader.type === "legacyfabric" ? info?.legacy_bundled
+          : draft.mc_version === "1.21.11" ? info?.v121_bundled : info?.modern_bundled;
         box.replaceChildren(
           h("div.client-head", h("img", { src: "logo.png", alt: "" }),
             h("div.grow", h("h2", "Aurora Client"),
               h("p.small.muted", ok ? "HUD widgets, Aurora menus, zoom, fullbright and toggle sprint. Press Right Shift in game."
-                : "Available on Minecraft 26.4 with Fabric, and 1.8.9 with Legacy Fabric.")),
+                : "Available on Minecraft 26.4 and 1.21.11 with Fabric, and 1.8.9 with Legacy Fabric.")),
             ok ? switchEl(draft.aurora_client, (v) => { draft.aurora_client = v; draw(); }, "Use Aurora Client") : null),
           ok && draft.aurora_client && !bundled ? h("p.hint", { style: { color: "var(--danger)" } },
             "This launcher build doesn't include the Aurora Client mod yet. The curated mods still install; see the README to build the mod.") : null,
