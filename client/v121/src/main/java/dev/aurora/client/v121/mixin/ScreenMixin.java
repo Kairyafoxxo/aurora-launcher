@@ -53,8 +53,7 @@ public abstract class ScreenMixin {
 		}
 		if (s instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen
 				|| s instanceof net.minecraft.client.gui.screens.ConnectScreen
-				|| s instanceof net.minecraft.client.gui.screens.DirectJoinServerScreen
-				|| s instanceof net.minecraft.client.gui.screens.EditServerScreen) {
+				|| s instanceof net.minecraft.client.gui.screens.DirectJoinServerScreen) {
 			return "net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen";
 		}
 		if (s instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen
