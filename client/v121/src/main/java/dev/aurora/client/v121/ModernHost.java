@@ -20,11 +20,11 @@ final class ModernHost implements Host {
 	}
 
 	private static void show(Screen s) {
-		mc().gui.setScreen(s);
+		mc().setScreen(s);
 	}
 
 	private static Screen current() {
-		return mc().gui.screen();
+		return mc().screen;
 	}
 
 	/**

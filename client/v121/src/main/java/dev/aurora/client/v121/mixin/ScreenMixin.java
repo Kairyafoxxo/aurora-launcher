@@ -5,7 +5,7 @@ import dev.aurora.client.common.TitleUi;
 import dev.aurora.client.v121.AuroraScreen;
 import dev.aurora.client.v121.ModernCanvas;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,13 +31,13 @@ public abstract class ScreenMixin {
 	@Shadow
 	public int height;
 
-	@Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-	private void aurora$space(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+	@Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
+	private void aurora$space(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		AuroraCore core = AuroraCore.get();
 		if (core == null || !core.config.customMenus || minecraft == null || minecraft.level != null) return;
 		if ((Object) this instanceof AuroraScreen) return; // Aurora's own screens draw their sky themselves
 		String scene = TitleUi.sceneFor(this.getClass().getName());
-		TitleUi.paintScene(ModernCanvas.of(graphics), width, height, graphics.mouseX(), graphics.mouseY(), core.accent(), scene);
+		TitleUi.paintScene(ModernCanvas.of(graphics), width, height, mouseX, mouseY, core.accent(), scene);
 		ci.cancel();
 	}
 }

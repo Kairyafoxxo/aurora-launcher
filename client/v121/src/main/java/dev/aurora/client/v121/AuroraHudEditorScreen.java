@@ -2,7 +2,7 @@ package dev.aurora.client.v121;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.aurora.client.common.HudEditorUi;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 
@@ -17,13 +17,13 @@ final class AuroraHudEditorScreen extends AuroraScreen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g) {
+	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		// Keep the game visible (no blur) so widgets can be placed against it.
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g) {
-		ui.render(canvas(g), state, this.width, this.height, g.mouseX(), g.mouseY());
+	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+		ui.render(canvas(g), state, this.width, this.height, mouseX, mouseY);
 	}
 
 	@Override

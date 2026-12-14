@@ -1,6 +1,6 @@
 package dev.aurora.client.v121;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -13,12 +13,12 @@ public abstract class AuroraScreen extends Screen {
 		this.parent = parent;
 	}
 
-	ModernCanvas canvas(GuiGraphicsExtractor g) {
+	ModernCanvas canvas(GuiGraphics g) {
 		return new ModernCanvas(g, this.font);
 	}
 
 	@Override
 	public void onClose() {
-		this.minecraft.gui.setScreen(parent);
+		this.minecraft.setScreen(parent);
 	}
 }

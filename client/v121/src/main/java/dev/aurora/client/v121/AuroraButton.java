@@ -3,7 +3,7 @@ package dev.aurora.client.v121;
 import dev.aurora.client.common.AuroraCore;
 import dev.aurora.client.common.Colors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
@@ -19,13 +19,13 @@ final class AuroraButton extends AbstractButton {
 	}
 
 	@Override
-	protected void extractContents(GuiGraphicsExtractor g) {
+	protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		int accent = AuroraCore.get().accent();
 		int bg = this.isHovered() ? Colors.mix(accent, 0xFF000000, 0.15f) : accent;
 		g.fill(getX(), getY(), getX() + width, getY() + height, bg);
 		var font = Minecraft.getInstance().font;
 		String label = getMessage().getString();
-		g.text(font, label, getX() + (width - font.width(label)) / 2, getY() + (height - 8) / 2, 0xFFFFFFFF, false);
+		g.drawString(font, label, getX() + (width - font.width(label)) / 2, getY() + (height - 8) / 2, 0xFFFFFFFF, false);
 	}
 
 	@Override

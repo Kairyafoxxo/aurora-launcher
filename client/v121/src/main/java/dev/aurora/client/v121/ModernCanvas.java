@@ -2,23 +2,23 @@ package dev.aurora.client.v121;
 
 import dev.aurora.client.common.Canvas;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
-/** Shared UI drawing on Minecraft 26.4's GUI renderer. */
+/** Shared UI drawing on Minecraft 1.21.11's GUI renderer. */
 public final class ModernCanvas implements Canvas {
-	private final GuiGraphicsExtractor g;
+	private final GuiGraphics g;
 	private final Font font;
 
-	ModernCanvas(GuiGraphicsExtractor g, Font font) {
+	ModernCanvas(GuiGraphics g, Font font) {
 		this.g = g;
 		this.font = font;
 	}
 
 	/** A canvas for any screen's graphics, with the game font. */
-	public static ModernCanvas of(GuiGraphicsExtractor g) {
+	public static ModernCanvas of(GuiGraphics g) {
 		return new ModernCanvas(g, net.minecraft.client.Minecraft.getInstance().font);
 	}
 
@@ -30,7 +30,7 @@ public final class ModernCanvas implements Canvas {
 
 	@Override
 	public void text(String text, int x, int y, int argb, boolean shadow) {
-		g.text(font, text, x, y, argb, shadow);
+		g.drawString(font, text, x, y, argb, shadow);
 	}
 
 	@Override
@@ -45,12 +45,12 @@ public final class ModernCanvas implements Canvas {
 
 	@Override
 	public void sprite(String name, int x, int y, int width, int height) {
-		g.blitSprite(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("aurora", name), x, y, width, height);
+		g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("aurora", name), x, y, width, height);
 	}
 
 	@Override
 	public void item(Object stack, int x, int y) {
-		if (stack instanceof ItemStack s) g.fakeItem(s, x, y);
+		if (stack instanceof ItemStack s) g.renderFakeItem(s, x, y);
 	}
 
 	/** Textures made in code (minimap, world map), by name. */
@@ -58,31 +58,28 @@ public final class ModernCanvas implements Canvas {
 
 	private static final class DynamicImage {
 		final int w, h;
-		final com.mojang.blaze3d.platform.NativeImage image;
-		final net.minecraft.client.renderer.texture.TextureResources resources;
+		final net.minecraft.client.renderer.texture.DynamicTexture texture;
 		final Identifier id;
 
 		DynamicImage(String key, int w, int h) {
 			this.w = w;
 			this.h = h;
-			this.image = new com.mojang.blaze3d.platform.NativeImage(w, h, false);
-			this.resources = net.minecraft.client.renderer.texture.TextureResources.from2dImage(() -> "aurora " + key, image);
+			this.texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "aurora " + key, w, h, false);
 			this.id = Identifier.fromNamespaceAndPath("aurora", "dynamic/" + key);
-			net.minecraft.client.Minecraft.getInstance().getTextureManager()
-					.registerProvider(id, new net.minecraft.client.renderer.texture.ExternalTextureProvider(resources));
+			net.minecraft.client.Minecraft.getInstance().getTextureManager().register(id, texture);
 		}
 
 		void upload(int[] argb) {
+			var image = texture.getPixels();
 			for (int y = 0; y < h; y++) {
 				int row = y * w;
 				for (int x = 0; x < w; x++) image.setPixel(x, y, argb[row + x]);
 			}
-			image.writeToGpuTexture(com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder(), resources.texture());
+			texture.upload();
 		}
 
 		void release() {
 			net.minecraft.client.Minecraft.getInstance().getTextureManager().release(id);
-			image.close();
 		}
 	}
 
@@ -96,13 +93,13 @@ public final class ModernCanvas implements Canvas {
 			changed = true;
 		}
 		if (changed) img.upload(argb);
-		g.blit(GuiPipeline.TEXTURED, img.id, x, y, 0f, 0f, dw, dh, w, h, w, h);
+		g.blit(RenderPipelines.GUI_TEXTURED, img.id, x, y, 0f, 0f, dw, dh, w, h, w, h);
 	}
 
 	@Override
 	public void texture(Object texture, int x, int y, int w, int h, int u, int v, int uw, int vh, int tw, int th) {
 		Identifier id = texture instanceof Identifier i ? i : Identifier.parse(String.valueOf(texture));
-		g.blit(GuiPipeline.TEXTURED, id, x, y, (float) u, (float) v, w, h, uw, vh, tw, th);
+		g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, (float) u, (float) v, w, h, uw, vh, tw, th);
 	}
 
 	@Override

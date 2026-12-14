@@ -2,7 +2,7 @@ package dev.aurora.client.v121;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.aurora.client.common.WorldMapUi;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -16,13 +16,13 @@ final class AuroraWorldMapScreen extends AuroraScreen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g) {
+	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		// The map covers the whole screen.
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g) {
-		ui.render(canvas(g), this.width, this.height, g.mouseX(), g.mouseY());
+	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+		ui.render(canvas(g), this.width, this.height, mouseX, mouseY);
 	}
 
 	@Override

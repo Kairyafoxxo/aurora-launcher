@@ -78,8 +78,7 @@ final class ModernState implements GameState {
 	public String worldKey() {
 		Minecraft mc = mc();
 		if (mc.getSingleplayerServer() != null) {
-			var data = mc.getSingleplayerServer().getWorldPath(LevelResource.DATA);
-			var world = data.getParent() != null ? data.getParent() : data;
+			var world = mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
 			return "sp:" + world.getFileName();
 		}
 		ServerData server = mc.getCurrentServer();
@@ -222,7 +221,7 @@ final class ModernState implements GameState {
 
 	@Override
 	public long dayTime() {
-		return mc().level.getDefaultClockTime();
+		return mc().level.getDayTime();
 	}
 
 	@Override

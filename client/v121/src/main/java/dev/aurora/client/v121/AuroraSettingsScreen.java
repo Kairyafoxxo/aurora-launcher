@@ -3,7 +3,7 @@ package dev.aurora.client.v121;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.aurora.client.common.SettingsUi;
 import dev.aurora.client.common.Sprites;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.CharacterEvent;
@@ -19,18 +19,18 @@ final class AuroraSettingsScreen extends AuroraScreen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g) {
+	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		if (this.minecraft.level == null) {
 			canvas(g).sprite(Sprites.TITLE_BACKGROUND, 0, 0, this.width, this.height);
 		} else {
-			super.extractBackground(g);
+			super.renderBackground(g, mouseX, mouseY, delta);
 		}
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g) {
-		super.extractRenderState(g);
-		ui.render(canvas(g), this.width, this.height, g.mouseX(), g.mouseY());
+	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+		super.render(g, mouseX, mouseY, delta);
+		ui.render(canvas(g), this.width, this.height, mouseX, mouseY);
 	}
 
 	@Override

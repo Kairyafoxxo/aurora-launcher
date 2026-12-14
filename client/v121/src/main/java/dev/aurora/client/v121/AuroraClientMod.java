@@ -8,7 +8,7 @@ import dev.aurora.client.common.PauseUi;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -30,7 +30,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 
-/** Aurora Client for Minecraft 26.4. */
+/** Aurora Client for Minecraft 1.21.11. */
 public final class AuroraClientMod implements ClientModInitializer {
 	/** Set when the player picks "Classic menu"; lasts until the game restarts. */
 	static boolean classicMenu;
@@ -61,14 +61,14 @@ public final class AuroraClientMod implements ClientModInitializer {
 						Component.literal("Aurora Style"), PackActivationType.DEFAULT_ENABLED));
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("aurora", "main"));
-		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.settings", InputConstants.KEY_RSHIFT, category));
-		zoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.zoom", InputConstants.KEY_C, category));
-		sprintKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.toggle_sprint", InputConstants.KEY_V, category));
-		waypointKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.waypoint", InputConstants.KEY_B, category));
-		sneakKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.toggle_sneak", InputConstants.KEY_G, category));
-		freelookKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.freelook", InputConstants.KEY_LALT, category));
-		worldMapKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.world_map", InputConstants.KEY_M, category));
-		minimapZoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aurora.minimap_zoom", InputConstants.KEY_Z, category));
+		settingsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aurora.settings", InputConstants.KEY_RSHIFT, category));
+		zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aurora.zoom", InputConstants.KEY_C, category));
+		sprintKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aurora.toggle_sprint", InputConstants.KEY_V, category));
+		waypointKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aurora.waypoint", InputConstants.KEY_B, category));
+		sneakKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aurora.toggle_sneak", InputConstants.KEY_G, category));
+		freelookKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aurora.freelook", InputConstants.KEY_LALT, category));
+		worldMapKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aurora.world_map", InputConstants.KEY_M, category));
+		minimapZoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aurora.minimap_zoom", InputConstants.KEY_Z, category));
 
 		// Combo, reach, target HUD and hit particles. Fires on this client before the attack is sent.
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
@@ -83,9 +83,9 @@ public final class AuroraClientMod implements ClientModInitializer {
 		});
 
 		// Custom crosshair replaces the vanilla one when it's on.
-		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> graphics -> {
+		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, tick) -> {
 			if (!core.config.crosshair.enabled) {
-				original.extractRenderState(graphics);
+				original.render(graphics, tick);
 				return;
 			}
 			if (!state.firstPerson()) return;
@@ -103,14 +103,14 @@ public final class AuroraClientMod implements ClientModInitializer {
 		});
 
 		// Hide the scoreboard, boss bar and titles when asked (other overlays are in HudMixin).
-		HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, original -> graphics -> {
-			if (!core.config.visuals.hideScoreboard) original.extractRenderState(graphics);
+		HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, original -> (graphics, tick) -> {
+			if (!core.config.visuals.hideScoreboard) original.render(graphics, tick);
 		});
-		HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, original -> graphics -> {
-			if (!core.config.visuals.hideBossBar) original.extractRenderState(graphics);
+		HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, original -> (graphics, tick) -> {
+			if (!core.config.visuals.hideBossBar) original.render(graphics, tick);
 		});
-		HudElementRegistry.replaceElement(VanillaHudElements.TITLE_AND_SUBTITLE, original -> graphics -> {
-			if (!core.config.visuals.hideTitles) original.extractRenderState(graphics);
+		HudElementRegistry.replaceElement(VanillaHudElements.TITLE_AND_SUBTITLE, original -> (graphics, tick) -> {
+			if (!core.config.visuals.hideTitles) original.render(graphics, tick);
 		});
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(mc -> core.started());
@@ -121,11 +121,11 @@ public final class AuroraClientMod implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> tick(mc, core));
 
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("aurora", "hud"), graphics -> {
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("aurora", "hud"), (graphics, tick) -> {
 			Minecraft mc = Minecraft.getInstance();
 			core.frame(mc.options.keyAttack.isDown(), mc.options.keyUse.isDown());
-			core.features.updateZoom(zoomKey.isDown() && mc.gui.screen() == null);
-			if (mc.gui.screen() instanceof AuroraHudEditorScreen) return; // the editor draws its own copy
+			core.features.updateZoom(zoomKey.isDown() && mc.screen == null);
+			if (mc.screen instanceof AuroraHudEditorScreen) return; // the editor draws its own copy
 			ModernCanvas canvas = new ModernCanvas(graphics, mc.font);
 			Hud.Frame f = new Hud.Frame();
 			f.c = canvas;
@@ -143,9 +143,9 @@ public final class AuroraClientMod implements ClientModInitializer {
 
 		ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
 			if (!(screen instanceof PauseScreen) || !core.config.customMenus) return;
-			ScreenEvents.afterBackground(screen).register((s, g) ->
+			ScreenEvents.afterBackground(screen).register((s, g, mouseX, mouseY, delta) ->
 					PauseUi.decorate(new ModernCanvas(g, mc.font), s.width, s.height));
-			Screens.getWidgets(screen).add(new AuroraButton(10, 30, 110, 20, "Aurora settings", () -> core.host.openSettings()));
+			Screens.getButtons(screen).add(new AuroraButton(10, 30, 110, 20, "Aurora settings", () -> core.host.openSettings()));
 		});
 	}
 
@@ -155,7 +155,7 @@ public final class AuroraClientMod implements ClientModInitializer {
 	}
 
 	private void tick(Minecraft mc, AuroraCore core) {
-		Screen screen = mc.gui.screen();
+		Screen screen = mc.screen;
 		while (settingsKey.consumeClick()) {
 			if (screen == null) core.host.openSettings();
 		}
@@ -207,10 +207,10 @@ public final class AuroraClientMod implements ClientModInitializer {
 		core.tick(optionsOpen);
 
 		// Zoom still works with the HUD hidden (F1), when HUD elements don't run.
-		if (mc.gui.hud.isHidden()) core.features.updateZoom(zoomKey.isDown() && screen == null);
+		if (mc.options.hideGui) core.features.updateZoom(zoomKey.isDown() && screen == null);
 
 		if (screen instanceof TitleScreen && core.config.customMenus && !classicMenu) {
-			mc.gui.setScreen(new AuroraTitleScreen(new ModernState().minecraftVersion()));
+			mc.setScreen(new AuroraTitleScreen(new ModernState().minecraftVersion()));
 		}
 	}
 }
