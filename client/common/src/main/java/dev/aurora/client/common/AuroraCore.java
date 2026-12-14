@@ -78,6 +78,25 @@ public final class AuroraCore {
 		return world;
 	}
 
+	private java.util.List<dev.aurora.client.common.map.MapEntity> entities = new java.util.ArrayList<dev.aurora.client.common.map.MapEntity>();
+	private double entitiesRange;
+	private long entitiesAt;
+
+	/**
+	 * Players and mobs near you for the maps, refreshed at most 20 times a second (the game's tick rate),
+	 * so drawing the minimap and world map every frame doesn't walk the entity list every frame.
+	 */
+	public java.util.List<dev.aurora.client.common.map.MapEntity> mapEntities(double range) {
+		long now = System.nanoTime();
+		if (state == null || !state.inWorld()) return new java.util.ArrayList<dev.aurora.client.common.map.MapEntity>();
+		if (now - entitiesAt > 50_000_000L || range > entitiesRange) {
+			entities = state.mapEntities(Math.max(range, 64));
+			entitiesRange = Math.max(range, 64);
+			entitiesAt = now;
+		}
+		return entities;
+	}
+
 	/** The explored map of the dimension you're in, or null outside a world. */
 	public dev.aurora.client.common.map.MapLayer currentLayer() {
 		return world == null || state == null || !state.inWorld() ? null : world.layer(state.dimension());
@@ -222,7 +241,8 @@ public final class AuroraCore {
 		syncWorld(inWorld);
 		if (inWorld && world != null) {
 			// Keep mapping while you play, so the world map fills in even with the minimap hidden.
-			scanner.tick(state, world.layer(state.dimension()));
+			AuroraConfig.Widget mm = config.widget("minimap");
+			scanner.tick(state, world.layer(state.dimension()), mm != null && mm.enabled);
 			if (++flushTicks >= 600) { // save changed map tiles every 30 seconds
 				flushTicks = 0;
 				world.flush(false);

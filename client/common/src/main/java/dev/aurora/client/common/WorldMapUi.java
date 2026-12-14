@@ -61,8 +61,10 @@ public final class WorldMapUi {
 		// The map picture: one image pixel per screen GUI pixel.
 		boolean changed = false;
 		long now = System.currentTimeMillis();
-		if (px.length != sw * sh || imgW != sw || imgH != sh || builtX != centerX || builtZ != centerZ || builtScale != scale
-				|| (layer.revision != builtRevision && now - builtAt > 300)) {
+		boolean sizeChanged = px.length != sw * sh || imgW != sw || imgH != sh;
+		boolean viewChanged = builtX != centerX || builtZ != centerZ || builtScale != scale;
+		// Dragging and zooming redraw at most 60 times a second; new map data at most every 300 ms.
+		if (sizeChanged || (viewChanged && now - builtAt >= 16) || (layer.revision != builtRevision && now - builtAt > 300)) {
 			if (px.length != sw * sh) px = new int[sw * sh];
 			imgW = sw;
 			imgH = sh;
@@ -80,7 +82,7 @@ public final class WorldMapUi {
 
 		// Players and mobs that are loaded around you
 		String names = cfg.map.names == null ? "all" : cfg.map.names;
-		List<MapEntity> ents = s.mapEntities(256);
+		List<MapEntity> ents = core.mapEntities(256);
 		int iconSize = scale >= 2 ? 10 : 8;
 		for (MapEntity e : ents) {
 			if (e.kind == MapEntity.PLAYER ? !cfg.map.players : e.kind == MapEntity.HOSTILE ? !cfg.map.hostile : !cfg.map.passive) continue;

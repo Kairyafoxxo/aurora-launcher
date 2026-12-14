@@ -28,6 +28,12 @@ public final class Minimap {
 	private String lastShape;
 	private boolean lastRotate;
 	private long lastBuild;
+	/** Per pixel: 0 outside, 1 dark frame, 2 accent ring, 3 map. Rebuilt only when size or shape changes. */
+	private byte[] mask = new byte[0];
+	private int maskSize = -1;
+	private boolean maskRound;
+	/** Arrow scratch buffer: 1 = arrow, 2 = outline. */
+	private byte[] arrow = new byte[0];
 
 	public static int size(AuroraConfig cfg) {
 		return SIZES[Math.max(0, Math.min(SIZES.length - 1, cfg.map.size))];
@@ -79,7 +85,8 @@ public final class Minimap {
 
 		// Mobs and players
 		double range = size / 2.0 * bpp;
-		List<MapEntity> ents = s.mapEntities(range * 1.5);
+		AuroraCore core = AuroraCore.get();
+		List<MapEntity> ents = core != null ? core.mapEntities(range * 1.5) : s.mapEntities(range * 1.5);
 		String names = cfg.map.names == null ? "all" : cfg.map.names;
 		for (MapEntity e : ents) {
 			if (e.kind == MapEntity.PLAYER ? !cfg.map.players : e.kind == MapEntity.HOSTILE ? !cfg.map.hostile : !cfg.map.passive) continue;
@@ -139,6 +146,10 @@ public final class Minimap {
 				&& rotate == lastRotate && Math.abs(s.x() - lastX) < 0.02 && Math.abs(s.z() - lastZ) < 0.02
 				&& (!rotate || Math.abs(yaw - lastYaw) < 0.25) && (layer.revision == lastRevision || now - lastBuild < 250);
 		if (same) return false;
+		// Only movement or turning changed: at most 60 rebuilds a second, however high the frame rate.
+		boolean layoutSame = px.length == n * n && lastSize == size && lastZoom == cfg.minimapZoom
+				&& round == "round".equals(lastShape) && rotate == lastRotate;
+		if (layoutSame && now - lastBuild < 16) return false;
 		if (px.length != n * n) px = new int[n * n];
 		lastX = s.x();
 		lastZ = s.z();
@@ -153,53 +164,64 @@ public final class Minimap {
 		return true;
 	}
 
-	/** Builds the picture: terrain, frame, and the player arrow. */
-	private void build(GameState s, MapLayer layer, int n, boolean round, double step, double cos, double sin, int accent) {
-		double half = n / 2.0;
-		double r2 = half * half;
+	/** Which pixels are map, ring, frame or outside, for this size and shape. */
+	private void ensureMask(int n, boolean round) {
+		if (maskSize == n && maskRound == round && mask.length == n * n) return;
+		mask = new byte[n * n];
+		double half = n / 2.0, r2 = half * half;
 		int border = 2 * RES;
-		int frame = 0xFF0A0C14;
-		int ring = Colors.withAlpha(accent, 0xE6);
-		int unexplored = 0xFF10131C;
-		layer.poll();
-		double px0 = s.x(), pz0 = s.z();
-		int lastTx = Integer.MIN_VALUE, lastTz = Integer.MIN_VALUE;
-		int[] tile = null;
 		for (int j = 0; j < n; j++) {
 			double v = j + 0.5 - half;
 			for (int i = 0; i < n; i++) {
 				double u = i + 0.5 - half;
-				int idx = j * n + i;
 				double edge;
 				if (round) {
 					double d2 = u * u + v * v;
-					if (d2 > r2) {
-						px[idx] = 0;
-						continue;
-					}
+					if (d2 > r2) continue; // 0: outside
 					edge = half - Math.sqrt(d2);
 				} else {
 					edge = half - Math.max(Math.abs(u), Math.abs(v));
 				}
-				if (edge < border * 0.5) {
-					px[idx] = frame;
+				mask[j * n + i] = (byte) (edge < border * 0.5 ? 1 : edge < border ? 2 : 3);
+			}
+		}
+		maskSize = n;
+		maskRound = round;
+	}
+
+	/** Builds the picture: terrain, frame, and the player arrow. */
+	private void build(GameState s, MapLayer layer, int n, boolean round, double step, double cos, double sin, int accent) {
+		ensureMask(n, round);
+		layer.poll();
+		double half = n / 2.0;
+		int frame = 0xFF0A0C14;
+		int ring = Colors.withAlpha(accent, 0xE6);
+		int unexplored = 0xFF10131C;
+		// World position of pixel (i, j) = start + i * (du) + j * (dv); stepped instead of multiplied.
+		double dux = cos * step, duz = -sin * step, dvx = sin * step, dvz = cos * step;
+		double u0 = 0.5 - half, v0 = 0.5 - half;
+		double rowX = s.x() + u0 * dux + v0 * dvx, rowZ = s.z() + u0 * duz + v0 * dvz;
+		int lastTx = Integer.MIN_VALUE, lastTz = Integer.MIN_VALUE;
+		int[] tile = null;
+		final int T = MapLayer.TILE;
+		for (int j = 0; j < n; j++, rowX += dvx, rowZ += dvz) {
+			double wx = rowX, wz = rowZ;
+			int row = j * n;
+			for (int i = 0; i < n; i++, wx += dux, wz += duz) {
+				int idx = row + i;
+				byte m = mask[idx];
+				if (m != 3) {
+					px[idx] = m == 0 ? 0 : m == 1 ? frame : ring;
 					continue;
 				}
-				if (edge < border) {
-					px[idx] = ring;
-					continue;
-				}
-				// Screen offset to world: the inverse of toScreen.
-				double wx = px0 + (u * cos + v * sin) * step;
-				double wz = pz0 + (-u * sin + v * cos) * step;
 				int bx = (int) Math.floor(wx), bz = (int) Math.floor(wz);
-				int tx = Math.floorDiv(bx, MapLayer.TILE), tz = Math.floorDiv(bz, MapLayer.TILE);
+				int tx = bx >> 8, tz = bz >> 8; // TILE is 256
 				if (tx != lastTx || tz != lastTz) {
 					lastTx = tx;
 					lastTz = tz;
 					tile = layer.tilePixels(tx, tz);
 				}
-				int col = tile == null ? 0 : tile[Math.floorMod(bz, MapLayer.TILE) * MapLayer.TILE + Math.floorMod(bx, MapLayer.TILE)];
+				int col = tile == null ? 0 : tile[(bz & (T - 1)) * T + (bx & (T - 1))];
 				px[idx] = col == 0 ? unexplored : col;
 			}
 		}
@@ -225,23 +247,36 @@ public final class Minimap {
 		double[] right = {c0 - fx * len * 0.7 - rx * wid, c0 - fy * len * 0.7 - ry * wid};
 		double[] notch = {c0 - fx * len * 0.25, c0 - fy * len * 0.25};
 		int r = (int) Math.ceil(len + RES * 2);
-		for (int j = (int) c0 - r; j <= c0 + r; j++) {
-			for (int i = (int) c0 - r; i <= c0 + r; i++) {
-				if (i < 0 || j < 0 || i >= n || j >= n) continue;
-				double x = i + 0.5, y = j + 0.5;
-				boolean in = inTri(x, y, tip, left, notch) || inTri(x, y, tip, notch, right);
-				if (in) {
-					px[j * n + i] = Colors.WHITE;
-					continue;
-				}
-				// Dark outline one pixel around the arrow
-				boolean near = false;
-				for (int dy = -RES; dy <= RES && !near; dy++)
-					for (int dx = -RES; dx <= RES && !near; dx++)
-						near = inTri(x + dx, y + dy, tip, left, notch) || inTri(x + dx, y + dy, tip, notch, right);
-				if (near) px[j * n + i] = 0xFF07080D;
+		int box = 2 * r + 1, x0 = (int) c0 - r, y0 = (int) c0 - r;
+		if (arrow.length < box * box) arrow = new byte[box * box];
+		java.util.Arrays.fill(arrow, 0, box * box, (byte) 0);
+		// Pass 1: the arrow's own pixels.
+		for (int j = 0; j < box; j++)
+			for (int i = 0; i < box; i++) {
+				double x = x0 + i + 0.5, y = y0 + j + 0.5;
+				if (inTri(x, y, tip, left, notch) || inTri(x, y, tip, notch, right)) arrow[j * box + i] = 1;
 			}
-		}
+		// Pass 2: a dark outline around it (grow the shape by RES pixels).
+		for (int j = 0; j < box; j++)
+			for (int i = 0; i < box; i++) {
+				if (arrow[j * box + i] != 0) continue;
+				outer:
+				for (int dy = -RES; dy <= RES; dy++)
+					for (int dx = -RES; dx <= RES; dx++) {
+						int a2 = i + dx, b2 = j + dy;
+						if (a2 >= 0 && b2 >= 0 && a2 < box && b2 < box && arrow[b2 * box + a2] == 1) {
+							arrow[j * box + i] = 2;
+							break outer;
+						}
+					}
+			}
+		for (int j = 0; j < box; j++)
+			for (int i = 0; i < box; i++) {
+				byte a3 = arrow[j * box + i];
+				int x = x0 + i, y = y0 + j;
+				if (a3 == 0 || x < 0 || y < 0 || x >= n || y >= n) continue;
+				px[y * n + x] = a3 == 1 ? Colors.WHITE : 0xFF07080D;
+			}
 	}
 
 	private static boolean inTri(double x, double y, double[] a, double[] b, double[] c) {
