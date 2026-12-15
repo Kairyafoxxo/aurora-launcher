@@ -9,7 +9,6 @@
     "EntityMixin",
     "GameRendererMixin",
     "HudMixin",
-    "PlayerInfoMixin",
     "ScreenEffectRendererMixin",
     "ScreenMixin"
   ],

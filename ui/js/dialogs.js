@@ -2,7 +2,7 @@
 
 import { call, h, svg, modal, toast, toastError, dialog, listen, switchEl } from "./lib.js";
 import { I, PRESET_NAMES, pixelSvg } from "./icons.js";
-import { S, go, groups, refreshInstances, refreshAccounts, headEl, render } from "./store.js";
+import { S, go, groups, refreshInstances, refreshAccounts, headEl, render, dispatch } from "./store.js";
 
 export function iconPicker(selected, onPick) {
   const grid = h("div.icon-grid", { role: "group", "aria-label": "Icon" });
@@ -240,15 +240,14 @@ export function accountsDialog() {
   const body = h("div.form");
   let unlisten = null;
   let signInError = null; // shown at the top until the next attempt
-  const m = modal({ title: "Accounts", body, onClose: () => { unlisten?.(); unlisten = null; } });
+  const m = modal({ title: "Accounts", body, onClose: () => { unlisten?.(); unlisten = null; dispatch("accounts", {}); } });
 
   const cleanup = () => { unlisten?.(); unlisten = null; };
 
   async function drawList() {
     await refreshAccounts();
     const hasMs = S.accounts.some((a) => a.kind === "microsoft");
-    const dev = !!S.sys?.dev;
-    const canOffline = hasMs || dev;
+    const canOffline = hasMs;
     const offlineName = h("input.input", { placeholder: "Player name", maxlength: 16, disabled: !canOffline });
     const addOffline = h("button.btn", { disabled: !canOffline, onclick: async () => {
       try { S.accounts = await call("add_offline_account", { name: offlineName.value }); drawList(); render(); }
@@ -272,8 +271,9 @@ export function accountsDialog() {
       h("div.field",
         h("label", "Offline profile"),
         h("div.row", h("div.grow", offlineName), addOffline),
-        h("p.hint", dev && !hasMs ? "Dev build: offline profiles work without a Microsoft account. Singleplayer and LAN only."
-          : hasMs ? "For singleplayer and LAN testing under a different name." : "Unlocks after you add a Microsoft account that owns the game.")),
+        h("p.hint", hasMs ? "For singleplayer and LAN under a different name. Your Microsoft account is checked for Minecraft each time you play."
+          : "Unlocks after you add a Microsoft account that owns Minecraft: Java Edition.")),
+      h("p.small.muted", "Aurora is an independent, third-party launcher. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft."),
     );
   }
 

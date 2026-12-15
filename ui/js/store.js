@@ -76,6 +76,7 @@ export async function refreshInstances() {
 export async function refreshAccounts() {
   S.accounts = await call("list_accounts");
   renderAvatar();
+  dispatch("accounts", {});
   return S.accounts;
 }
 

@@ -103,8 +103,7 @@ impl AccountStore {
     }
 
     pub fn add_offline(&mut self, name: &str) -> Result<()> {
-        // Dev builds skip this so instances, mods and the client can be tested without signing in.
-        if !crate::DEV_BUILD && !self.has_microsoft() {
+        if !self.has_microsoft() {
             return Err(Error::Auth("Add a Microsoft account that owns Minecraft before creating offline profiles.".into()));
         }
         if !auth::valid_offline_name(name) {
@@ -122,7 +121,7 @@ impl AccountStore {
     pub fn remove(&mut self, uuid: &str) {
         self.accounts.retain(|a| a.uuid != uuid);
         // Removing the last Microsoft account locks offline profiles again.
-        if !crate::DEV_BUILD && !self.has_microsoft() {
+        if !self.has_microsoft() {
             self.accounts.retain(|a| !matches!(a.kind, AccountKind::Offline));
         }
         if self.active.as_deref() == Some(uuid) || !self.accounts.iter().any(|a| Some(&a.uuid) == self.active.as_ref()) {
@@ -138,24 +137,62 @@ impl AccountStore {
         Ok(())
     }
 
+    /// A Microsoft account's Minecraft login, refreshed when it has expired (or always, with `force`).
+    /// A refresh goes through Microsoft and Minecraft again, including the check that the account
+    /// owns Java Edition. Keeps the active account as it was and saves the store after a refresh.
+    pub async fn verified_login(&mut self, paths: &Paths, client: &reqwest::Client, client_id: &str, uuid: &str, force: bool) -> Result<MinecraftLogin> {
+        let login = match self.accounts.iter().find(|a| a.uuid == uuid).map(|a| a.kind.clone()) {
+            Some(AccountKind::Microsoft { login }) => login,
+            Some(AccountKind::Offline) => return Err(Error::Auth("Offline profiles can't change skins or capes. Pick your Microsoft account.".into())),
+            None => return Err(Error::NotFound("Account not found".into())),
+        };
+        if !force && login.expires_at > crate::instances::now() {
+            return Ok(login);
+        }
+        let active = self.active.clone();
+        let fresh = auth::refresh(client, client_id, &login.ms_refresh_token).await?;
+        self.upsert_microsoft(fresh.clone());
+        self.active = active;
+        self.save(paths)?;
+        Ok(fresh)
+    }
+
     /// Returns credentials for the active account, refreshing the Microsoft token if needed.
     /// Saves the store when a refresh happened.
     pub async fn launch_auth(&mut self, paths: &Paths, client: &reqwest::Client, client_id: &str) -> Result<LaunchAuth> {
-        // Dev builds can play offline profiles without a Microsoft account (release builds can't).
-        if !crate::DEV_BUILD && !self.has_microsoft() {
+        if !self.has_microsoft() {
             return Err(Error::Auth("Sign in with a Microsoft account to play.".into()));
         }
         let uuid = self.active.clone().ok_or_else(|| Error::Auth("Pick an account first.".into()))?;
         let idx = self.accounts.iter().position(|a| a.uuid == uuid).ok_or_else(|| Error::Auth("Pick an account first.".into()))?;
         let acc = self.accounts[idx].clone();
         match acc.kind {
-            AccountKind::Offline => Ok(LaunchAuth {
-                username: acc.username,
-                uuid: acc.uuid,
-                access_token: "0".into(),
-                user_type: "legacy".into(),
-                xuid: "0".into(),
-            }),
+            AccountKind::Offline => {
+                // Offline profiles are only for people who own the game: before each launch, the
+                // signed-in Microsoft account is refreshed through Microsoft and Minecraft, which
+                // checks again that it owns Java Edition. No check, no launch.
+                let owner = self
+                    .accounts
+                    .iter()
+                    .find(|a| matches!(a.kind, AccountKind::Microsoft { .. }))
+                    .map(|a| a.uuid.clone())
+                    .ok_or_else(|| Error::Auth("Sign in with a Microsoft account to play.".into()))?;
+                self.verified_login(paths, client, client_id, &owner, true).await.map_err(|e| {
+                    Error::Auth(format!(
+                        "Offline profiles need your Microsoft account to be checked for Minecraft each time you play, and that check failed: {}",
+                        e.to_string().trim_start_matches("Sign-in failed: ")
+                    ))
+                })?;
+                self.active = Some(uuid);
+                self.save(paths)?;
+                Ok(LaunchAuth {
+                    username: acc.username,
+                    uuid: acc.uuid,
+                    access_token: "0".into(),
+                    user_type: "legacy".into(),
+                    xuid: "0".into(),
+                })
+            }
             AccountKind::Microsoft { login } => {
                 let login = if login.expires_at <= crate::instances::now() {
                     let fresh = auth::refresh(client, client_id, &login.ms_refresh_token).await?;
@@ -195,7 +232,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(feature = "dev"))]
     fn offline_requires_microsoft() {
         let mut s = AccountStore::default();
         assert!(s.add_offline("Steve").is_err());
@@ -211,29 +247,9 @@ mod tests {
         assert!(s.active.is_none());
     }
 
-    #[test]
-    #[cfg(feature = "dev")]
-    fn dev_builds_allow_offline_without_microsoft() {
-        let mut s = AccountStore::default();
-        s.add_offline("Steve").unwrap();
-        assert_eq!(s.accounts.len(), 1);
-        s.remove("nothing");
-        assert_eq!(s.accounts.len(), 1);
-    }
+
 
     #[tokio::test]
-    #[cfg(feature = "dev")]
-    async fn dev_builds_launch_offline_without_microsoft() {
-        let mut s = AccountStore::default();
-        s.add_offline("Steve").unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        let auth = s.launch_auth(&Paths::new(dir.path()), &reqwest::Client::new(), "").await.unwrap();
-        assert_eq!(auth.username, "Steve");
-        assert_eq!(auth.user_type, "legacy");
-    }
-
-    #[tokio::test]
-    #[cfg(not(feature = "dev"))]
     async fn release_builds_need_microsoft_to_launch() {
         let mut s = AccountStore::default();
         s.accounts.push(Account { uuid: "x".into(), username: "Steve".into(), kind: AccountKind::Offline });

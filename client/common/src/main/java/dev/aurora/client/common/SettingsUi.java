@@ -2,7 +2,7 @@ package dev.aurora.client.common;
 
 /** The Right Shift menu. */
 public final class SettingsUi {
-	private static final String[] TABS = {"HUD", "Features", "PvP", "Visuals", "Chat", "Crosshair", "Map", "Waypoints", "Cape", "Theme"};
+	private static final String[] TABS = {"HUD", "Features", "PvP", "Visuals", "Chat", "Crosshair", "Map", "Waypoints", "Theme"};
 	private static int tab;
 	private final Ui ui = new Ui();
 	private int scroll;
@@ -56,7 +56,6 @@ public final class SettingsUi {
 			case 5: cy = crosshairTab(body, core, cfg, cx, cy, cw); break;
 			case 6: cy = mapTab(body, core, cfg, cx, cy, cw); break;
 			case 7: cy = waypointsTab(body, core, cfg, cx, cy, cw); break;
-			case 8: cy = capeTab(body, core, cfg, cx, cy, cw); break;
 			default: cy = themeTab(body, core, cfg, cx, cy, cw); break;
 		}
 		int contentH = cy + scroll - (y + 56);
@@ -535,38 +534,6 @@ public final class SettingsUi {
 		});
 		body.text("Z changes the minimap zoom in game. Waypoints and the map are saved with each world.", cx, cy + 4, Colors.MUTED, false);
 		return cy + 18;
-	}
-
-	private int capeTab(Canvas body, final AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {
-		body.text("Only you can see your cape.", cx, cy, Colors.MUTED, false);
-		cy += 14;
-		int tile = 52, gap = 8, perRow = Math.max(1, (cw + gap) / (tile + gap));
-		for (int i = 0; i < Capes.IDS.length; i++) {
-			final String id = Capes.IDS[i];
-			int col = i % perRow, row = i / perRow;
-			int tx = cx + col * (tile + gap), ty = cy + row * (tile + 22);
-			boolean sel = id.equals(cfg.cape);
-			boolean available = !"custom".equals(id) || core.customCapeFile.isFile();
-			body.fill(tx, ty, tx + tile, ty + tile, 0xFF0B0F14);
-			// cape shape preview
-			int[] pv = Capes.PREVIEW[i];
-			body.gradientV(tx + 14, ty + 6, tx + tile - 14, ty + tile - 6, pv[0], pv[1]);
-			if ("none".equals(id)) body.fill(tx + 14, ty + 6, tx + tile - 14, ty + tile - 6, 0xFF1A2229);
-			body.outline(tx, ty, tx + tile, ty + tile, sel ? ui.accent : 0x22FFFFFF);
-			if (sel) body.outline(tx + 1, ty + 1, tx + tile - 1, ty + tile - 1, ui.accent);
-			body.textCentered(Capes.NAMES[i], tx + tile / 2, ty + tile + 4, available ? Colors.WHITE : Colors.MUTED, false);
-			if (available) {
-				ui.region(tx, ty, tile, tile + 14, save(new Runnable() {
-					public void run() {
-						cfg.cape = id;
-					}
-				}));
-			}
-		}
-		int rows = (Capes.IDS.length + perRow - 1) / perRow;
-		cy += rows * (tile + 22);
-		body.text("For your own image, pick one in Aurora Launcher: Settings, Aurora Client.", cx, cy, Colors.MUTED, false);
-		return cy + 14;
 	}
 
 	private int themeTab(Canvas body, final AuroraCore core, final AuroraConfig cfg, int cx, int cy, int cw) {

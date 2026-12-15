@@ -1,5 +1,7 @@
 # Aurora Launcher
 
+> **Aurora is an independent, third-party launcher. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.** You need your own Minecraft: Java Edition account to play.
+
 A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust and Fabric. Like OneClient, it's two halves: a launcher with full-window art and a big Launch button, and **Aurora Client**, a mod that adds HUD widgets, Aurora menus, zoom, fullbright and toggle sprint in game. It also imports Modrinth modpacks (`.mrpack`) and has more ways to make it yours.
 
 ## Features
@@ -21,7 +23,8 @@ A Minecraft: Java Edition launcher and in-game client, built with Tauri, Rust an
 - **Mod management**: turn mods, resource packs and shaders on or off, delete them, or drop `.jar`/`.zip` files onto an instance.
 - **Per-instance settings**: memory, Java path, JVM arguments, game arguments, window size, fullscreen, Minecraft and loader version.
 - **Automatic Java**: downloads the exact Java runtime each Minecraft version asks for (Mojang's runtimes, with Adoptium as a fallback, e.g. for Linux on ARM). Or point at your own.
-- **Accounts**: Microsoft sign-in with a short code (device-code flow, no browser redirect). Offline profiles unlock once a Microsoft account that owns the game is added. Tokens never reach the UI and are redacted from logs.
+- **Accounts**: Microsoft sign-in with a short code (device-code flow, no browser redirect). Playing needs a Microsoft account that owns Minecraft: Java Edition. Offline profiles (a different name for singleplayer and LAN) are only available once such an account is added, and every launch with one first re-checks that account with Microsoft and Minecraft; if the check fails, the game doesn't start. There is no way to play without an account that owns the game. Tokens never reach the UI and are redacted from logs.
+- **Skins**: a library of skins you upload yourself (64×64 or 64×32 PNGs), with a 3D preview you can turn and wide or slim arms. Applying one changes your account's skin through Minecraft's official profile API, so it shows everywhere. You can also switch between capes your account owns (or hide your cape). Aurora has no skins or capes of its own.
 - **Live logs**: the game's output in the Logs tab, with warnings and errors highlighted.
 - **Look**: a deep-space theme. A live starfield sits behind everything, with three depth layers that drift and follow your mouse, twinkling stars and the occasional shooting star (Settings → Appearance → Moving stars, and it holds still if your system asks for reduced motion). Instance art is a generated planet scene, and the text is set in Unbounded and Manrope. Aurora Client's title screen, settings and HUD use the same style. On 26.4 and 1.21.11, vanilla and modded menus follow too: buttons, sliders, text boxes and lists come from the built-in "Aurora Style" resource pack (on by default, switchable under Resource Packs), and out of a world each menu gets its own scene behind the starfield: an eclipse for Options, a constellation network for Multiplayer, a home world for Select World, and a solar system for Mods.
 - **Customization**: three palettes (Space, Midnight, Deepslate) in dark, light or follow-system mode; 9 accent presets or any color; per-instance banner art or one background image for everything, with dim and blur; art on every page or only Home; corner roundness; compact layout; optional block bevels; Aurora's fonts, your system font or any installed font; and a Custom CSS box.
@@ -54,7 +57,7 @@ Both read from this repository's releases, so the repository has to be public. L
 
 ## Aurora Client (in game)
 
-Aurora Client is a Fabric mod built into the launcher (the public launcher and dev builds alike). It's on in every instance that supports it, imported modpacks included, and you can switch it off per instance. In a modpack, mods the pack already has (Fabric API, for example) are left alone rather than installed twice.
+Aurora Client is a Fabric mod built into the launcher. It's on in every instance that supports it, imported modpacks included, and you can switch it off per instance. In a modpack, mods the pack already has (Fabric API, for example) are left alone rather than installed twice.
 
 | Minecraft | Loader | Build |
 | --- | --- | --- |
@@ -64,7 +67,7 @@ Aurora Client is a Fabric mod built into the launcher (the public launcher and d
 
 **In game**
 
-- **Right Shift** opens Aurora settings, with tabs for HUD, Features, PvP, Visuals, Chat, Crosshair, Map, Waypoints, Cape and Theme.
+- **Right Shift** opens Aurora settings, with tabs for HUD, Features, PvP, Visuals, Chat, Crosshair, Map, Waypoints and Theme.
 - **C** zooms (hold). Zoom level and smooth zoom are in settings.
 - **V** toggles sprint and **G** toggles sneak, once they're turned on in settings.
 - **B** drops a waypoint where you're standing.
@@ -76,7 +79,8 @@ Aurora Client is a Fabric mod built into the launcher (the public launcher and d
 
 - HUD widgets: FPS, coordinates and facing, sprint status, clicks per second, keystrokes (WASD, mouse buttons with CPS, space bar), armor durability with item icons, potion effects, a compass bar and a minimap. Drag them anywhere with **Edit HUD layout**, scroll over a widget to resize it, and right-click a widget to show or hide it. Positions are saved as fractions of the screen, so they survive resizing.
 - More widgets: ping, memory use, biome, clock, world time and day, speed, server address, session time, and for PvP: combo counter, reach, target (name, health, distance), and held item, arrow and potion counts.
-- PvP: toggle sneak, freelook (off by default, and switched off automatically on servers that ban it, such as Hypixel), always-on hit particles, and AutoGG for Hypixel-style minigames (off by default).
+- PvP: toggle sneak, freelook (off by default, and switched off automatically on servers that ban it, such as Hypixel), always-on hit particles, and AutoGG for Hypixel-style minigames (off by default). Aurora Client has no x-ray, reach, auto-clicker or other combat automation.
+- No custom capes or cosmetics: players appear with the skin and cape on their Minecraft account.
 - Visuals: hide the pumpkin overlay, vignette, portal swirl (26.4), boss bar, scoreboard and titles (26.4); no hurt camera; low fire.
 - Death waypoints mark where you last died in each dimension.
 - Friends, messages and cosmetics other players can see come from Essential, which you can add as a curated category on 26.4 (Essential needs Forge on 1.8.9).
@@ -86,7 +90,6 @@ Aurora Client is a Fabric mod built into the launcher (the public launcher and d
 - Waypoints: press **B** to drop one; rename, recolor, hide or delete them on the Waypoints tab. They're saved with each world (inside a singleplayer world's own save folder, or per server) and per dimension, so a new world never shows another world's waypoints, even one with the same name. They show on the compass, minimap and world map.
 - Custom crosshair: cross, dot, cross with dot, T or square, with size, gap, thickness, color and outline. Replaces the vanilla crosshair in first person.
 - Chat: timestamps (12 or 24 hour) and repeat handling. On 1.8.9, a message repeated within a minute collapses into one line with a count, like "(x3)". On 26.4, repeats are hidden instead.
-- Capes: five Aurora capes (Aurora, Prism, Ember, Frost, Verdant) or your own image, set in the launcher under Settings → Aurora Client. Capes are drawn only in your game: other players don't see them.
 - Aurora title screen and pause menu, styled like the launcher. **Classic menu** on the title screen switches back to vanilla until the game restarts, and **Aurora menus** in settings turns them off for good.
 - Fullbright, smooth zoom, toggle sprint.
 - Copy screenshots: new screenshots (F2) go straight to your clipboard (Windows and Linux).
@@ -126,13 +129,15 @@ Minecraft only accepts sign-ins from registered Azure apps, so you need your own
 2. Name it (e.g. "Aurora Launcher"). Under supported account types choose **Personal Microsoft accounts only**. No redirect URI is needed. Click **Register**.
 3. On the app's **Authentication** page, set **Allow public client flows** to **Yes** and save. (Aurora uses the device-code flow, which needs this.)
 4. Copy the **Application (client) ID** from the Overview page.
-5. **Ask Mojang for Minecraft API access.** New Azure apps must be approved before they can sign in to Minecraft; until then sign-in fails with a "Minecraft rejected this Azure app" message. The form is linked from Mojang's help article: https://help.minecraft.net/hc/en-us/articles/16254801392141
+5. **Ask Mojang for Minecraft API access.** New Azure apps must be approved before they can sign in to Minecraft; until then sign-in fails with "Sign-in isn't available yet". The form is linked from Mojang's help article: https://help.minecraft.net/hc/en-us/articles/16254801392141
 6. In Aurora, open **Settings → Microsoft sign-in** and paste the ID. Or bake it into your build:
    ```
    AURORA_AZURE_CLIENT_ID=your-id cargo tauri build
    ```
 
-Then click the account button at the bottom of the left rail and choose **Sign in with Microsoft**.
+Then click the account button in the top bar and choose **Sign in with Microsoft**.
+
+**How sign-in works.** Aurora uses Microsoft's device-code flow: it shows a short code, you enter it at microsoft.com/link, and Aurora exchanges the result for Xbox Live and then Minecraft tokens (`crates/launcher-core/src/auth.rs`). It then reads your Minecraft profile; an account without one (it doesn't own Java Edition) is refused. Refresh tokens are stored only in `accounts.json` on your computer and are sent nowhere except Microsoft and Minecraft's own services. Skin and cape changes call `api.minecraftservices.com` with your token (`crates/launcher-core/src/skins.rs`).
 
 ## Customizing the look
 
@@ -171,7 +176,7 @@ Useful class names: `.navbar`, `.nav-link`, `.hero`, `.recents`, `.recent`, `.ca
 | macOS | `~/Library/Application Support/Aurora Launcher` |
 | Linux | `~/.local/share/aurora-launcher` |
 
-Inside: `instances/<id>/minecraft` is each game folder; `versions`, `libraries`, `assets` and `java` are shared between instances. `accounts.json` holds Microsoft refresh tokens (readable only by your user on macOS and Linux), so don't share it.
+Inside: `instances/<id>/minecraft` is each game folder; `versions`, `libraries`, `assets` and `java` are shared between instances. `skins/` holds the skins you uploaded. `accounts.json` holds Microsoft refresh tokens (readable only by your user on macOS and Linux), so don't share it.
 
 ## Project layout
 
@@ -185,6 +190,8 @@ crates/launcher-core/   Rust library, no Tauri dependency (installs, launches, a
   src/content_meta.rs   names, icons and Modrinth projects for files in an instance
   src/updates.rs        update checks and updates for mods, resource packs and shaders
   src/client.rs         Aurora Client: bundled mod install, theme sync, curated pack
+  src/skins.rs          skin library and the official skin and cape endpoints
+  src/accounts.rs       accounts, and the ownership re-check before offline launches
 src-tauri/              the desktop app: commands the UI calls, events, window
   resources/client/     bundled Aurora Client jars (filled by the workflow)
 ui/                     the interface (index.html, styles.css, js/)
@@ -202,20 +209,10 @@ Change `productName` and `identifier` in `src-tauri/tauri.conf.json`, `LAUNCHER_
 
 ## Not included yet
 
-- Forge, NeoForge and Quilt (packs that need them show a clear message instead of importing).
 - Aurora Client for other Minecraft versions (each version line needs its own small adapter in `client/`).
-- Armor and effect widgets show text, not item icons.
 - Exporting instances as `.mrpack`.
-- Auto-update for the launcher itself (Tauri's updater plugin can add this).
 
 ## License notes
 
-Bundled fonts (Poppins, JetBrains Mono) are under the SIL Open Font License; their licenses are in `ui/fonts/`. Minecraft is a trademark of Mojang; this project isn't affiliated with Mojang, Microsoft or Polyfrost. The look is inspired by OneClient; no OneClient code or artwork is included, and all banner art is generated by Aurora.
+Bundled fonts (Unbounded, Manrope, JetBrains Mono) are under the SIL Open Font License; their licenses are in `ui/fonts/`. Minecraft is a trademark of Mojang. Aurora is an independent project: not an official Minecraft product, and not approved by or associated with Mojang, Microsoft or Polyfrost. The look is inspired by OneClient; no OneClient code or artwork is included, and all banner art is generated by Aurora.
 
-## Private dev builds
-
-A dev build is **Aurora Launcher Dev**: offline profiles work without a Microsoft account (for testing instances, mods and Aurora Client before sign-in is approved), it keeps its own data in `Aurora Launcher Dev`, has an orange icon and a DEV badge, and never updates itself into the public release. Release builds keep the normal rule. Dev builds are never published: `.github/workflows/dev-build.yml` (run by hand) builds the Windows installer, encrypts it for a private key kept outside the repo, and keeps it only as a one-day workflow artifact.
-
-```sh
-cargo tauri build --features dev --config src-tauri/tauri.dev.conf.json
-```

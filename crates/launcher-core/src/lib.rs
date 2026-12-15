@@ -3,10 +3,6 @@
 //! This crate has no Tauri dependency, so it can be tested, reused in a CLI,
 //! or swapped under a different UI.
 
-/// True in private dev builds (the `dev` feature): offline profiles without a Microsoft
-/// account and a separate data folder. Release builds never set it.
-pub const DEV_BUILD: bool = cfg!(feature = "dev");
-
 pub mod accounts;
 pub mod auth;
 pub mod backups;
@@ -27,6 +23,7 @@ pub mod modrinth;
 pub mod mojang;
 pub mod mrpack;
 pub mod paths;
+pub mod skins;
 pub mod updates;
 pub mod progress;
 pub mod rules;

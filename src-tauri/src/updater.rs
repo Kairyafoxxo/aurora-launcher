@@ -35,10 +35,6 @@ fn err(e: impl std::fmt::Display) -> Error {
 /// Checks GitHub for a newer launcher. Returns null when this is the newest.
 #[tauri::command]
 pub async fn check_launcher_update(app: AppHandle) -> R<Option<UpdateInfo>> {
-    // A dev build must never replace itself with the public release.
-    if launcher_core::DEV_BUILD {
-        return Err(Error::other("Dev builds don't update themselves. Ask for a new dev build instead."));
-    }
     let update = app.updater().map_err(err)?.check().await.map_err(|e| {
         Error::other(format!("Couldn't check for updates: {e}"))
     })?;
@@ -55,9 +51,6 @@ pub async fn check_launcher_update(app: AppHandle) -> R<Option<UpdateInfo>> {
 /// Downloads and installs the update found by the last check, then restarts.
 #[tauri::command]
 pub async fn install_launcher_update(app: AppHandle, state: State<'_, AppState>) -> R<()> {
-    if launcher_core::DEV_BUILD {
-        return Err(Error::other("Dev builds don't update themselves."));
-    }
     if !state.running.lock().unwrap().is_empty() {
         return Err(Error::other("Close Minecraft before updating the launcher."));
     }

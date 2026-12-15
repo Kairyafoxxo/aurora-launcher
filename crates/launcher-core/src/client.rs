@@ -291,66 +291,10 @@ struct Stamp {
     slugs: Vec<String>,
 }
 
-/// Where the player's custom cape image lives in the launcher's data folder.
-pub fn cape_file(paths: &Paths) -> PathBuf {
-    paths.theme_dir().join("cape.png")
-}
-
-/// Reads width and height from a PNG header, or explains why the file isn't usable as a cape.
-pub fn check_cape_png(bytes: &[u8]) -> Result<(u32, u32)> {
-    const SIG: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-    if bytes.len() < 24 || bytes[..8] != SIG || &bytes[12..16] != b"IHDR" {
-        return Err(Error::other("The cape has to be a PNG image."));
-    }
-    if bytes.len() > 2 * 1024 * 1024 {
-        return Err(Error::other("The cape image is over 2 MB. Use a smaller PNG (64x32 is standard)."));
-    }
-    let w = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
-    let h = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
-    if w < 64 || w != h * 2 || w % 64 != 0 || w > 2048 {
-        return Err(Error::other(format!(
-            "The cape image is {w}x{h}. Capes use the 64x32 cape layout (or 128x64, 256x128 and so on)."
-        )));
-    }
-    Ok((w, h))
-}
-
-/// The custom cape as a data URL for the launcher's preview, if one is set.
-pub fn cape_data_url(paths: &Paths) -> Option<String> {
-    use base64::Engine;
-    let bytes = std::fs::read(cape_file(paths)).ok()?;
-    Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
-}
-
-/// Saves (or with `None`, removes) the player's custom cape image.
-pub fn set_cape(paths: &Paths, image: Option<&Path>) -> Result<bool> {
-    let dest = cape_file(paths);
-    match image {
-        Some(src) => {
-            let bytes = std::fs::read(src)?;
-            check_cape_png(&bytes)?;
-            std::fs::create_dir_all(paths.theme_dir())?;
-            std::fs::write(&dest, bytes)?;
-            Ok(true)
-        }
-        None => {
-            let _ = std::fs::remove_file(&dest);
-            Ok(false)
-        }
-    }
-}
-
-/// Copies the custom cape into the game folder where the mod reads it, or removes a stale one.
-fn sync_cape(paths: &Paths, game_dir: &Path) -> Result<()> {
-    let src = cape_file(paths);
-    let dest = game_dir.join("config").join("aurora-client").join("cape.png");
-    if src.is_file() {
-        std::fs::create_dir_all(dest.parent().unwrap())?;
-        std::fs::copy(&src, &dest)?;
-    } else if dest.exists() {
-        std::fs::remove_file(&dest)?;
-    }
-    Ok(())
+/// Removes a cape image left in the game folder by older versions (Aurora no longer has its own capes;
+/// only capes a player owns from Mojang are shown, by the game itself).
+fn remove_old_cape(game_dir: &Path) {
+    let _ = std::fs::remove_file(game_dir.join("config").join("aurora-client").join("cape.png"));
 }
 
 /// Everything Aurora Client needs before launch. Returns notes worth showing in the log;
@@ -390,9 +334,7 @@ pub async fn prepare(
         )),
     }
     write_theme(&game_dir, theme)?;
-    if let Err(e) = sync_cape(paths, &game_dir) {
-        notes.push(format!("Couldn't copy your custom cape into the game ({e})."));
-    }
+    remove_old_cape(&game_dir);
 
     // Curated pack: check at most every few hours, or right away if the selection changed.
     let slugs = pack_slugs(build, &inst.pack_categories);
@@ -445,23 +387,6 @@ mod cape_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    fn png(w: u32, h: u32) -> Vec<u8> {
-        let mut b = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
-        b.extend_from_slice(b"IHDR");
-        b.extend_from_slice(&w.to_be_bytes());
-        b.extend_from_slice(&h.to_be_bytes());
-        b.extend_from_slice(&[8, 6, 0, 0, 0]);
-        b
-    }
-
-    #[test]
-    fn cape_sizes() {
-        assert!(check_cape_png(&png(64, 32)).is_ok());
-        assert!(check_cape_png(&png(256, 128)).is_ok());
-        assert!(check_cape_png(&png(64, 64)).is_err());
-        assert!(check_cape_png(&png(100, 50)).is_err());
-        assert!(check_cape_png(b"GIF89a not a png at all...").is_err());
-    }
 }
 
 #[cfg(test)]

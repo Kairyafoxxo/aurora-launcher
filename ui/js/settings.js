@@ -18,7 +18,6 @@ const SECTIONS = [
   ["appearance", "Appearance", I.palette],
   ["java", "Java and memory", I.cpu],
   ["accounts", "Microsoft sign-in", I.user],
-  ["client", "Aurora Client", I.star],
   ["launcher", "Launcher", I.rocket],
   ["about", "About", I.info],
 ];
@@ -38,7 +37,7 @@ register("settings", (main) => {
     h("div.page-head", h("div", h("h1", "Settings"), h("p.muted", "Changes save as you make them.")), search),
     h("div.settings-layout", nav, content));
 
-  const FNS = () => ({ appearance, java, accounts, client, launcher, about });
+  const FNS = () => ({ appearance, java, accounts, launcher, about });
 
   function drawNav() {
     nav.replaceChildren(...SECTIONS.map(([id, label, icon]) =>
@@ -212,35 +211,6 @@ register("settings", (main) => {
     ];
   }
 
-  function client() {
-    const preview = h("div.cape-preview", { role: "img", "aria-label": "Custom cape preview" });
-    const buttons = h("div.row");
-    let url = null;
-    function draw() {
-      preview.style.backgroundImage = url ? `url("${url}")` : "none";
-      preview.textContent = url ? "" : "None";
-      buttons.replaceChildren(
-        h("button.btn.small", { onclick: async () => {
-          const f = await dialog.open({ multiple: false, filters: [{ name: "PNG image", extensions: ["png"] }] });
-          if (!f) return;
-          try { url = await call("set_cape", { path: f }); draw(); toast("Custom cape saved. Pick Custom on the Cape tab in game."); } catch (e) { toastError(e); }
-        } }, svg(I.image), url ? "Change image" : "Choose image"),
-        url ? h("button.btn.small.ghost", { onclick: async () => {
-          try { url = await call("set_cape", { path: null }); draw(); } catch (e) { toastError(e); }
-        } }, "Remove") : null);
-    }
-    call("cape_info").then((u) => { url = u; draw(); }).catch(toastError);
-    draw();
-    return [
-      h("section.form-section", h("h2", "Cape"),
-        h("div.setting",
-          h("div.text", h("strong", "Custom cape"),
-            h("span.small.muted", "A PNG in the standard 64x32 cape layout (HD sizes like 128x64 work too). In game, open Aurora settings (Right Shift), go to Cape and pick Custom. Only you can see it.")),
-          preview),
-        buttons),
-    ];
-  }
-
   function launcher() {
     const l = s.launcher;
     return [
@@ -270,6 +240,7 @@ register("settings", (main) => {
       h("section.form-section",
         h("div.row", h("img", { src: "logo.png", alt: "", style: { width: "56px", height: "56px", borderRadius: "14px" } }),
           h("div", h("h2", "Aurora Launcher"), h("p.muted", `Version ${S.sys?.version || ""}`))),
+        h("p.small.about-notice", "Aurora is an independent, third-party launcher. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. Minecraft is a trademark of Mojang."),
         h("p.muted.small", `Data folder: ${S.sys?.data_dir || ""}`),
         h("div.row",
           h("button.btn", { onclick: async (e) => {

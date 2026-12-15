@@ -10,6 +10,7 @@ import "./home.js";
 import "./instances.js";
 import "./browse.js";
 import "./servers.js";
+import "./skins.js";
 import "./settings.js";
 import { checkForUpdate } from "./updater.js";
 import { initStarfield } from "./starfield.js";
@@ -35,6 +36,7 @@ function dragAndDrop() {
 
   listen("tauri://drag-enter", () => {
     const t = target();
+    if (S.route.name === "skins") { text.textContent = "Drop skin PNGs to add them"; zone.classList.add("show"); return; }
     text.textContent = t ? `Drop files to add them to ${{ mods: "Mods", resourcepacks: "Resource packs", shaderpacks: "Shaders" }[t]}, or a .mrpack to import` : "Drop a .mrpack file to import it";
     zone.classList.add("show");
   });
@@ -42,9 +44,10 @@ function dragAndDrop() {
   listen("tauri://drag-drop", async (p) => {
     zone.classList.remove("show");
     const paths = p.paths || [];
+    if (S.route.name === "skins") return dispatch("skin-files", { paths });
+    const t = target();
     const pack = paths.find((f) => f.toLowerCase().endsWith(".mrpack")) || (!t && paths.find((f) => f.toLowerCase().endsWith(".zip")));
     if (pack) return importDialog(pack);
-    const t = target();
     if (!t) return toast("Drop .mrpack files here to import modpacks. To add mods, open an instance's Mods tab first.");
     const files = paths.filter((f) => CONTENT_EXT[t].some((e) => f.toLowerCase().endsWith("." + e)));
     if (!files.length) return toast(`Only .${CONTENT_EXT[t].join(", .")} files can go there.`);
@@ -62,10 +65,6 @@ async function main() {
   S.settings = await call("get_settings");
   await applyTheme(S.settings.theme);
   S.sys = await call("system_info");
-  if (S.sys?.dev) {
-    document.body.dataset.dev = "true";
-    document.querySelector(".brand")?.append(h("span.dev-badge", { title: "Private dev build: offline profiles work without signing in, and it doesn't update itself." }, "DEV"));
-  }
   S.clientInfo = await call("client_info").catch(() => null);
   await Promise.all([refreshInstances(), refreshAccounts()]);
 
@@ -103,7 +102,7 @@ async function main() {
   go("home");
 
   // Look for a new launcher version a few seconds after start-up, so it doesn't slow opening.
-  if (S.settings.launcher.check_updates && !S.sys?.dev) setTimeout(() => checkForUpdate(false), 4000);
+  if (S.settings.launcher.check_updates) setTimeout(() => checkForUpdate(false), 4000);
 }
 
 /** Explains a crash in plain words, with the likely fix first. */

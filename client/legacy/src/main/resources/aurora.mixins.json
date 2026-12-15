@@ -4,7 +4,6 @@
   "package": "dev.aurora.client.legacy.mixin",
   "compatibilityLevel": "JAVA_8",
   "client": [
-    "AbstractClientPlayerEntityMixin",
     "ChatHudMixin",
     "ClientPlayerInteractionManagerMixin",
     "EntityMixin",

@@ -23,15 +23,13 @@ impl Paths {
     }
 
     /// Default data folder: `%APPDATA%\Aurora Launcher`, `~/Library/Application Support/Aurora Launcher`,
-    /// or `~/.local/share/aurora-launcher`. Dev builds use "Aurora Launcher Dev" so their offline
-    /// profiles and test instances never mix with the real launcher's.
+    /// or `~/.local/share/aurora-launcher`.
     pub fn default_root() -> PathBuf {
         let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-        let dev = if crate::DEV_BUILD { "-dev" } else { "" };
         if cfg!(target_os = "linux") {
-            base.join(format!("aurora-launcher{dev}"))
+            base.join("aurora-launcher")
         } else {
-            base.join(if crate::DEV_BUILD { "Aurora Launcher Dev" } else { "Aurora Launcher" })
+            base.join("Aurora Launcher")
         }
     }
 

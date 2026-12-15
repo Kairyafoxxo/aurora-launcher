@@ -20,8 +20,6 @@ public final class AuroraCore {
 	public final Freelook freelook = new Freelook();
 	/** The moving sky behind Aurora's menus when no world is loaded. */
 	public final Starfield stars = new Starfield();
-	/** A cape image the player picked in Aurora Launcher (copied here before launch). */
-	public final File customCapeFile;
 	public Host host;
 	/** The version's game data, so menus can reach it. */
 	public GameState state;
@@ -53,7 +51,6 @@ public final class AuroraCore {
 		this.launcherAccent = ThemeSync.launcherAccent(configDir);
 		this.features = new Features(options, config, configFile);
 		this.screenshots = new ScreenshotCopier(new File(gameDir, "screenshots"));
-		this.customCapeFile = new File(configDir, "cape.png");
 	}
 
 	/** Safe to call before the game's options exist. Call {@link #started()} once they do. */
@@ -134,13 +131,6 @@ public final class AuroraCore {
 	public void save() {
 		config.save(configFile);
 		if (world != null) world.saveWaypoints();
-	}
-
-	/** The cape to draw, or null for none. "custom" means {@link #customCapeFile}. */
-	public String activeCape() {
-		String id = config.cape;
-		if ("custom".equals(id)) return customCapeFile.isFile() ? "custom" : null;
-		return Capes.bundled(id);
 	}
 
 	/** The minimap zoom key: closer, then farther out, then back around. */

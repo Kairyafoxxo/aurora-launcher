@@ -132,8 +132,6 @@ public final class AuroraConfig {
 	}
 
 	public MapSettings map = new MapSettings();
-	/** "none", "aurora", "prism", "ember", "frost", "verdant" or "custom". */
-	public String cape = "none";
 
 	public boolean hudBackground = true;
 	public boolean hudTextShadow = true;
@@ -223,7 +221,6 @@ public final class AuroraConfig {
 					if ("#3b5bff".equalsIgnoreCase(c.accent)) c.accent = "#7c8bff";
 					if (c.chat == null) c.chat = new Chat();
 					if (c.waypoints == null) c.waypoints = new LinkedHashMap<String, java.util.List<Waypoint>>();
-					if (c.cape == null) c.cape = "none";
 					if (c.map == null) c.map = new MapSettings();
 					c.minimapZoom = Math.max(1, Math.min(5, c.minimapZoom));
 					for (Widget w : c.widgets.values()) if (w.scale < 0.5f || w.scale > 2f) w.scale = 1f;

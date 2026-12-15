@@ -78,8 +78,6 @@ pub struct SystemInfo {
     data_dir: String,
     os: &'static str,
     version: String,
-    /// A private dev build (offline profiles without Microsoft, no self-update).
-    dev: bool,
 }
 
 #[tauri::command]
@@ -96,7 +94,6 @@ pub fn system_info(app: AppHandle, state: State<'_, AppState>) -> SystemInfo {
         data_dir: state.paths.root.display().to_string(),
         os: launcher_core::rules::os_name(),
         version: app.package_info().version.to_string(),
-        dev: launcher_core::DEV_BUILD,
     }
 }
 
@@ -303,20 +300,6 @@ pub fn duplicate_instance(state: State<'_, AppState>, id: String) -> R<InstanceV
 #[tauri::command]
 pub fn set_instance_icon(state: State<'_, AppState>, id: String, path: String) -> R<InstanceView> {
     Ok(view(&state, instances::set_custom_icon(&state.paths, &id, &PathBuf::from(path))?))
-}
-
-/// Whether a custom cape image is set (Aurora Client shows it when "Custom" is picked in game).
-#[tauri::command]
-pub fn cape_info(state: State<'_, AppState>) -> R<Option<String>> {
-    Ok(client::cape_data_url(&state.paths))
-}
-
-/// Sets the custom cape from a PNG, or clears it when `path` is null.
-#[tauri::command]
-pub fn set_cape(state: State<'_, AppState>, path: Option<String>) -> R<Option<String>> {
-    let p = path.map(PathBuf::from);
-    client::set_cape(&state.paths, p.as_deref())?;
-    cape_info(state)
 }
 
 /// Sets the instance's banner art from an image file, or clears it when `path` is null.
@@ -948,4 +931,64 @@ pub async fn launch_instance(app: AppHandle, state: State<'_, AppState>, id: Str
         Err(e) => rep.finish(&format!("Launch failed: {e}")),
     }
     result
+}
+
+// ---------- skins ----------
+
+use launcher_core::skins::{self, Variant};
+
+/// The Microsoft account to use for skins: the one asked for, or the active one.
+async fn skin_token(state: &State<'_, AppState>, account: Option<String>) -> Result<String> {
+    let client_id = state.settings().launcher.azure_client_id;
+    let mut acc = state.accounts.lock().await;
+    let uuid = account.or_else(|| acc.active.clone()).ok_or_else(|| Error::Auth("Sign in with Microsoft to change your skin.".into()))?;
+    Ok(acc.verified_login(&state.paths, &state.http, &client_id, &uuid, false).await?.access_token)
+}
+
+#[tauri::command]
+pub fn skins_list(state: State<'_, AppState>) -> R<Vec<skins::SkinView>> {
+    Ok(skins::list(&state.paths))
+}
+
+/// Adds an uploaded skin. `data` is the PNG, base64-encoded by the page.
+#[tauri::command]
+pub fn skins_add(state: State<'_, AppState>, data: String, name: String, variant: Option<Variant>) -> R<skins::SkinView> {
+    use base64::Engine;
+    let b64 = data.split_once("base64,").map(|(_, b)| b).unwrap_or(&data);
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| Error::other("That file couldn't be read."))?;
+    Ok(skins::add(&state.paths, &bytes, &name, variant)?)
+}
+
+/// Adds a skin from a file dropped on the window.
+#[tauri::command]
+pub fn skins_add_file(state: State<'_, AppState>, path: PathBuf) -> R<skins::SkinView> {
+    Ok(skins::add_file(&state.paths, &path, None)?)
+}
+
+#[tauri::command]
+pub fn skins_update(state: State<'_, AppState>, id: String, name: Option<String>, variant: Option<Variant>) -> R<()> {
+    Ok(skins::update(&state.paths, &id, name.as_deref(), variant)?)
+}
+
+#[tauri::command]
+pub fn skins_remove(state: State<'_, AppState>, id: String) -> R<()> {
+    Ok(skins::remove(&state.paths, &id)?)
+}
+
+#[tauri::command]
+pub async fn skins_profile(state: State<'_, AppState>, account: Option<String>) -> R<skins::Profile> {
+    let token = skin_token(&state, account).await?;
+    Ok(skins::profile(&state.paths, &state.http, &token).await?)
+}
+
+#[tauri::command]
+pub async fn skins_apply(state: State<'_, AppState>, id: String, account: Option<String>) -> R<skins::Profile> {
+    let token = skin_token(&state, account).await?;
+    Ok(skins::apply(&state.paths, &state.http, &token, &id).await?)
+}
+
+#[tauri::command]
+pub async fn skins_set_cape(state: State<'_, AppState>, cape: Option<String>, account: Option<String>) -> R<skins::Profile> {
+    let token = skin_token(&state, account).await?;
+    Ok(skins::set_cape(&state.paths, &state.http, &token, cape.as_deref()).await?)
 }
